@@ -92,10 +92,10 @@ public static class ReportDocuments
                     {
                         table.ColumnsDefinition(columns =>
                         {
-                            columns.ConstantColumn(57);
+                            columns.ConstantColumn(66);
                             columns.RelativeColumn(2);
                             columns.RelativeColumn(3);
-                            columns.ConstantColumn(33);
+                            columns.ConstantColumn(44);
                             columns.ConstantColumn(62);
                             columns.ConstantColumn(68);
                         });

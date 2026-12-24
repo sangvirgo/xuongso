@@ -30,7 +30,7 @@ public sealed class ImportsController(WorkbookImporter importer) : ControllerBas
     {
         if (file.Length is 0 or > 5 * 1024 * 1024)
         {
-            return Problem(statusCode: 400, title: "An XLSX file up to 5 MB is required.");
+            return Problem(statusCode: 400, title: "Cần tệp XLSX có dữ liệu, tối đa 5 MB.");
         }
 
         await using var stream = file.OpenReadStream();
@@ -40,7 +40,7 @@ public sealed class ImportsController(WorkbookImporter importer) : ControllerBas
             return UnprocessableEntity(new ProblemDetails
             {
                 Status = StatusCodes.Status422UnprocessableEntity,
-                Title = "Workbook has invalid rows.",
+                Title = "Tệp có dòng không hợp lệ, chưa nhập dữ liệu nào.",
                 Extensions = { ["errors"] = result.Errors }
             });
         }

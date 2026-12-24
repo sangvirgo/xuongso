@@ -27,7 +27,7 @@ public sealed class WorkbookImporter(ProductionDbContext db)
         }
         catch (Exception exception) when (ImportWorkbook.IsInvalidWorkbook(exception))
         {
-            return new(0, [new WorkbookImportError(1, "Workbook", "The file is not a valid XLSX workbook within the size limit.")]);
+            return new(0, [new WorkbookImportError(1, "Workbook", "Tệp không phải XLSX hợp lệ hoặc vượt giới hạn dung lượng.")]);
         }
 
         using (workbook)
@@ -77,12 +77,12 @@ public sealed class WorkbookImporter(ProductionDbContext db)
             if (knownCodes.Contains(product.Code) || !newProducts.TryAdd(product.Code,
                 new Product { Code = product.Code, Name = product.Name }))
             {
-                product.Source.Error("Product code already exists or is repeated in the workbook.");
+                product.Source.Error("Mã hàng đã tồn tại hoặc bị lặp trong tệp.");
             }
 
             if (!routes.Contains(product.Code))
             {
-                product.Source.Error("Product requires at least one operation in this workbook.");
+                product.Source.Error("Mã hàng cần ít nhất một công đoạn trong tệp này.");
             }
         }
 
@@ -93,12 +93,12 @@ public sealed class WorkbookImporter(ProductionDbContext db)
             {
                 if (!newProducts.ContainsKey(operation.ProductCode))
                 {
-                    operation.Source.Error("ProductCode must reference a product in the Products worksheet.");
+                    operation.Source.Error("ProductCode phải là mã hàng có trong trang tính Products.");
                 }
 
                 if (!sequences.Add(operation.Sequence))
                 {
-                    operation.Source.Error("Operation sequence is repeated for this product.");
+                    operation.Source.Error("Thứ tự công đoạn bị lặp trong cùng mã hàng.");
                 }
             }
         }
@@ -138,12 +138,12 @@ public sealed class WorkbookImporter(ProductionDbContext db)
         {
             if (!knownCodes.Add(row.Code))
             {
-                row.Source.Error("Worker code already exists or is repeated in the workbook.");
+                row.Source.Error("Mã công nhân đã tồn tại hoặc bị lặp trong tệp.");
             }
 
             if (!lines.Contains(row.LineId))
             {
-                row.Source.Error("LineId does not match a production line.");
+                row.Source.Error("LineId không khớp với chuyền nào.");
             }
         }
 
@@ -182,12 +182,12 @@ public sealed class WorkbookImporter(ProductionDbContext db)
         {
             if (!products.TryGetValue(row.ProductCode, out var productId))
             {
-                row.Source.Error("ProductCode does not match an active product.");
+                row.Source.Error("ProductCode không khớp với mã hàng đang dùng.");
             }
 
             if (!materials.TryGetValue(row.MaterialCode, out var materialId))
             {
-                row.Source.Error("MaterialCode does not match an active material.");
+                row.Source.Error("MaterialCode không khớp với vật tư đang dùng.");
             }
 
             if (row.Source.HasErrors)
@@ -197,7 +197,7 @@ public sealed class WorkbookImporter(ProductionDbContext db)
 
             if (!knownKeys.Add((productId, materialId)))
             {
-                row.Source.Error("The product and material pair already exists or is repeated in the workbook.");
+                row.Source.Error("Định mức của mã hàng và vật tư này đã tồn tại hoặc bị lặp trong tệp.");
                 continue;
             }
 

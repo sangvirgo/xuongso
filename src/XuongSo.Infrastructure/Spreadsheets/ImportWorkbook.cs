@@ -40,7 +40,7 @@ internal sealed class ImportWorkbook(XLWorkbook workbook, List<WorkbookImportErr
             x.Name.Equals(worksheet, StringComparison.OrdinalIgnoreCase));
         if (sheet is null)
         {
-            errors.Add(new WorkbookImportError(1, worksheet, "Required worksheet is missing."));
+            errors.Add(new WorkbookImportError(1, worksheet, "Thiếu trang tính bắt buộc."));
             return [];
         }
 
@@ -54,7 +54,7 @@ internal sealed class ImportWorkbook(XLWorkbook workbook, List<WorkbookImportErr
                 continue;
             }
 
-            header.Error($"Column {index + 1} must be named {expected}.");
+            header.Error($"Cột {index + 1} phải có tên {expected}.");
         }
 
         if (header.HasErrors)
@@ -65,7 +65,7 @@ internal sealed class ImportWorkbook(XLWorkbook workbook, List<WorkbookImportErr
         var end = sheet.LastRowUsed()?.RowNumber() ?? 1;
         if (end > MaximumRows + 1)
         {
-            header.Error($"At most {MaximumRows} data rows are allowed.");
+            header.Error($"Chỉ được nhập tối đa {MaximumRows} dòng dữ liệu.");
             return [];
         }
 
@@ -87,7 +87,7 @@ internal sealed class ImportWorkbook(XLWorkbook workbook, List<WorkbookImportErr
 
         if (rows.Count == 0 && !errors.Any(x => x.Worksheet == sheet.Name))
         {
-            errors.Add(new WorkbookImportError(2, sheet.Name, "At least one data row is required."));
+            errors.Add(new WorkbookImportError(2, sheet.Name, "Cần ít nhất một dòng dữ liệu."));
         }
 
         return rows;
@@ -110,7 +110,7 @@ internal sealed class ImportRow(IXLWorksheet sheet, int number, List<WorkbookImp
         var value = cell.HasFormula || cell.DataType == XLDataType.Error ? string.Empty : cell.GetString().Trim();
         if (value.Length == 0 || value.Length > limit)
         {
-            Error($"{field} must be a literal value of 1 to {limit} characters.");
+            Error($"{field} phải là giá trị nhập trực tiếp, dài từ 1 đến {limit} ký tự.");
         }
 
         return value;
@@ -132,8 +132,9 @@ internal sealed class ImportRow(IXLWorksheet sheet, int number, List<WorkbookImp
             return value;
         }
 
-        Error($"{field} must be between {minimum.ToString(CultureInfo.InvariantCulture)} and " +
-              $"{maximum.ToString(CultureInfo.InvariantCulture)}, with at most {scale} decimal places.");
+        var kind = scale == 0 ? "số nguyên" : "số";
+        var precision = scale == 0 ? string.Empty : $", tối đa {scale} chữ số thập phân";
+        Error($"{field} phải là {kind} từ {Display(minimum)} đến {Display(maximum)}{precision}.");
         return minimum;
     }
 
@@ -153,7 +154,10 @@ internal sealed class ImportRow(IXLWorksheet sheet, int number, List<WorkbookImp
             }
         }
 
-        Error($"{field} must be TRUE or FALSE.");
+        Error($"{field} phải là TRUE hoặc FALSE.");
         return false;
     }
+
+    private static string Display(decimal value) =>
+        value.ToString("#,##0.####", CultureInfo.GetCultureInfo("vi-VN"));
 }
