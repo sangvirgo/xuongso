@@ -56,7 +56,7 @@ test('operator output refreshes another tab and can no longer be edited after pa
   await page.getByLabel('Số đạt').fill('1');
   await page.getByRole('button', { name: 'Ghi sản lượng', exact: true }).click();
   await expect(page.getByText(/Đã lưu sản lượng #\d+/)).toBeVisible();
-  await expect(bar).toHaveAttribute('aria-valuenow', String(previous + 1));
+  await expect(bar).toHaveAttribute('aria-valuenow', String(previous + 1), { timeout: 2000 });
   await capture(watch, '02-live-production');
 
   const supervisor = await browser.newPage();

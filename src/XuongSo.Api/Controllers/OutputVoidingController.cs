@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using XuongSo.Api.Production;
 using XuongSo.Infrastructure.Production;
 
@@ -12,8 +11,7 @@ namespace XuongSo.Api.Controllers;
 public sealed class OutputVoidingController(
     OutputVoider output,
     IConfiguration configuration,
-    IHubContext<ProductionHub, IProductionClient> hub,
-    ILogger<OutputVoidingController> logger) : ControllerBase
+    OutputNotifications notifications) : ControllerBase
 {
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Void(int id, [FromQuery] string? reason, CancellationToken cancellationToken)
@@ -32,15 +30,7 @@ public sealed class OutputVoidingController(
                 detail: result.Error);
         }
 
-        try
-        {
-            await hub.Clients.Group(ProductionHub.GroupName(lineId))
-                .OutputChanged(new OutputChangedEvent(lineId, entry.BundleId, entry.Id));
-        }
-        catch (Exception exception)
-        {
-            logger.LogWarning(exception, "Could not broadcast voided output {EntryId}", entry.Id);
-        }
+        await notifications.BroadcastAsync(lineId, entry.BundleId, entry.Id);
 
         return NoContent();
     }

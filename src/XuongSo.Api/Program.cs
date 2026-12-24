@@ -20,6 +20,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<OutputNotifications>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditInterceptor>();
 builder.Services.AddDbContext<ProductionDbContext>((services, options) =>

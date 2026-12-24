@@ -14,6 +14,7 @@ public sealed class PayrollController(
     PayrollService payroll,
     ProductionDbContext db,
     AdjustmentWriter adjustments,
+    OutputNotifications notifications,
     IConfiguration configuration) : ControllerBase
 {
     [HttpGet("periods")]
@@ -89,7 +90,7 @@ public sealed class PayrollController(
         var result = await adjustments.CreateAsync(id, request.GoodQuantityDelta, request.WorkDate, request.Reason,
             actor, ProductionAccess.AllowedLine(User), configuration.GetValue("Production:EnforceSequence", true),
             cancellationToken);
-        if (result.Entry is not { } entry)
+        if (result.Entry is not { } entry || result.LineId is not int lineId)
         {
             return Problem(statusCode: result.Error switch
             {
@@ -98,6 +99,8 @@ public sealed class PayrollController(
                 _ => 422
             }, title: "Adjustment was not recorded.", detail: result.Error);
         }
+
+        await notifications.BroadcastAsync(lineId, entry.BundleId, entry.Id);
 
         return CreatedAtAction(nameof(ProductionController.GetOutput), "Production", new { entryId = entry.Id },
             new { entry.Id, entry.AdjustsEntryId, entry.GoodQuantity, entry.WorkDate, entry.Reason });
