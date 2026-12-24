@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using XuongSo.Api.Production;
 using XuongSo.Domain.Production;
 using XuongSo.Infrastructure.Production;
+using XuongSo.Infrastructure.Quality;
 
 namespace XuongSo.Api.Controllers;
 
@@ -77,9 +78,14 @@ public sealed class ProductionController(
             join bundle in db.Bundles.AsNoTracking() on entry.BundleId equals bundle.Id
             join order in db.WorkOrders.AsNoTracking() on bundle.WorkOrderId equals order.Id
             where entry.Id == entryId && (line == null || order.LineId == line)
-            select entry).SingleOrDefaultAsync(cancellationToken);
+            select new
+            {
+                Entry = entry,
+                Defects = db.Set<DefectEntry>().Where(x => x.OutputEntryId == entry.Id && x.Quantity > 0)
+                    .OrderBy(x => x.DefectCode).Select(x => new DefectQuantity(x.DefectCode, x.Quantity)).ToList()
+            }).SingleOrDefaultAsync(cancellationToken);
 
-        return entry is null ? NotFound() : Ok(ToResponse(entry));
+        return entry is null ? NotFound() : Ok(ToResponse(entry.Entry, entry.Defects));
     }
 
     [HttpPost("output")]
@@ -138,17 +144,17 @@ public sealed class ProductionController(
             logger.LogWarning(exception, "Could not broadcast committed output {EntryId}", entry.Id);
         }
 
-        var body = ToResponse(entry);
+        var body = ToResponse(entry, result.Defects ?? []);
         return edit is null ? CreatedAtAction(nameof(GetOutput), new { entryId = entry.Id }, body) : Ok(body);
     }
 
-    private static RecordedOutput ToResponse(OutputEntry entry) =>
+    private static RecordedOutput ToResponse(OutputEntry entry, IReadOnlyList<DefectQuantity> defects) =>
         new(entry.Id, entry.BundleId, entry.OperationId, entry.WorkerId, entry.GoodQuantity,
-            entry.DefectQuantity, entry.WorkDate, entry.RowVersion);
+            entry.DefectQuantity, entry.WorkDate, entry.RowVersion, defects);
 
     public sealed record BundleDetails(int BundleId, int WorkOrderId, int LineId, int Number, int Quantity);
     public sealed record EditOutput(RecordOutput Output, byte[] RowVersion);
     public sealed record RecordedOutput(
         int Id, int BundleId, int OperationId, int WorkerId, int GoodQuantity, int DefectQuantity,
-        DateOnly WorkDate, byte[] RowVersion);
+        DateOnly WorkDate, byte[] RowVersion, IReadOnlyList<DefectQuantity> Defects);
 }
