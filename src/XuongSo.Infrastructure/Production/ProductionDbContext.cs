@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using XuongSo.Infrastructure.Security;
+using XuongSo.Infrastructure.Reporting;
 using XuongSo.Infrastructure.Inventory;
 using XuongSo.Infrastructure.Payroll;
 
@@ -42,6 +43,7 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
         model.HasDefaultSchema("dbo");
         model.ConfigureSecurity();
         model.AddInventoryQuality();
+        model.AddReportingModel();
 
         model.Entity<Line>().Property(x => x.Name).HasMaxLength(160);
 

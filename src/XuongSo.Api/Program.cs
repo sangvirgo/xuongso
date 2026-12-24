@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using XuongSo.Api.Security;
+using XuongSo.Api.Reporting;
+using FluentValidation;
+using XuongSo.Api.Validation;
 using XuongSo.Api.Inventory;
 using XuongSo.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +34,8 @@ builder.Services.AddScoped<OutputVoider>();
 builder.Services.AddScoped<PayrollService>();
 builder.Services.AddScoped<AdjustmentWriter>();
 builder.Services.AddInventoryQuality();
+builder.Services.AddReporting();
+builder.Services.AddScoped<IValidator<RecordOutput>, RecordOutputValidator>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {

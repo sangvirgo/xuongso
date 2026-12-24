@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
@@ -14,6 +15,7 @@ namespace XuongSo.Api.Controllers;
 public sealed class ProductionController(
     ProductionDbContext db,
     OutputWriter writer,
+    IValidator<RecordOutput> inputValidator,
     IHubContext<ProductionHub, IProductionClient> hub,
     TimeProvider clock,
     IConfiguration configuration,
@@ -115,9 +117,14 @@ public sealed class ProductionController(
             return Forbid();
         }
 
-        if (input.WorkDate == default)
+        var validation = await inputValidator.ValidateAsync(input, cancellationToken);
+        if (!validation.IsValid)
         {
-            return Problem(statusCode: 400, title: "A work date is required.");
+            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary())
+            {
+                Status = StatusCodes.Status422UnprocessableEntity,
+                Title = "Output data is invalid."
+            });
         }
 
         var result = await writer.SaveAsync(input, edit, actor, ProductionAccess.AllowedLine(User),

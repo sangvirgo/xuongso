@@ -28,6 +28,9 @@ public sealed class ProductionHub : Hub<IProductionClient>
 public interface IProductionClient
 {
     Task OutputChanged(OutputChangedEvent change);
+    Task WorkOrderStatusChanged(WorkOrderStatusEvent change);
 }
 
 public sealed record OutputChangedEvent(int LineId, int BundleId, int EntryId);
+
+public sealed record WorkOrderStatusEvent(int LineId, int WorkOrderId, string Status);

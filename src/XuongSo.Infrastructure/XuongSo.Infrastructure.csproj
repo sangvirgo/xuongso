@@ -2,6 +2,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="QuestPDF" Version="2025.7.4" />
     <ProjectReference Include="../XuongSo.Domain/XuongSo.Domain.csproj" />
   </ItemGroup>
 </Project>
