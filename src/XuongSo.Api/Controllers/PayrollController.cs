@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using XuongSo.Infrastructure.Production;
 using XuongSo.Api.Payroll;
 using XuongSo.Api.Production;
 using XuongSo.Infrastructure.Payroll;
@@ -10,9 +12,15 @@ namespace XuongSo.Api.Controllers;
 [Route("api/payroll")]
 public sealed class PayrollController(
     PayrollService payroll,
+    ProductionDbContext db,
     AdjustmentWriter adjustments,
     IConfiguration configuration) : ControllerBase
 {
+    [HttpGet("periods")]
+    [Authorize(Policy = PayrollPermissions.Read)]
+    public async Task<IActionResult> Periods(CancellationToken cancellationToken) =>
+        Ok(await db.PayPeriods.AsNoTracking().OrderByDescending(x => x.FromDate).ToListAsync(cancellationToken));
+
     [HttpPost("periods")]
     [Authorize(Policy = PayrollPermissions.Manage)]
     public async Task<ActionResult<PayPeriod>> CreatePeriod(PeriodDates dates, CancellationToken cancellationToken)

@@ -1,4 +1,9 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.IdentityModel.Tokens;
+using XuongSo.Api.Security;
+using XuongSo.Api.Inventory;
+using XuongSo.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using XuongSo.Api.Payroll;
 using XuongSo.Api.Production;
@@ -12,16 +17,40 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSignalR();
-builder.Services.AddDbContext<ProductionDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Production")));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditInterceptor>();
+builder.Services.AddDbContext<ProductionDbContext>((services, options) =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("Production"))
+        .AddInterceptors(services.GetRequiredService<AuditInterceptor>()));
+builder.Services.AddIdentityCore<AppUser>()
+    .AddRoles<IdentityRole>()
+    .AddSignInManager()
+    .AddEntityFrameworkStores<ProductionDbContext>();
 builder.Services.AddScoped<OutputWriter>();
+builder.Services.AddScoped<OutputVoider>();
 builder.Services.AddScoped<PayrollService>();
 builder.Services.AddScoped<AdjustmentWriter>();
+builder.Services.AddInventoryQuality();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
     options.Authority = builder.Configuration["Authentication:Authority"];
-    options.Audience = builder.Configuration["Authentication:Audience"];
+    var tokens = new LocalTokens(builder.Configuration, TimeProvider.System);
+    options.Audience = tokens.Audience;
+    if (string.IsNullOrWhiteSpace(options.Authority) && tokens.SigningKey is { } key)
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = tokens.Issuer,
+            ValidateAudience = true,
+            ValidAudience = tokens.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = key,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    }
     options.MapInboundClaims = false;
     options.Events = new JwtBearerEvents
     {
@@ -56,6 +85,10 @@ builder.Services.AddAuthorizationBuilder()
         .RequireClaim("production_scope", "all"))
     .AddPolicy(PayrollPermissions.Read, policy => policy.RequireAuthenticatedUser()
         .RequireClaim("permission", PayrollPermissions.Read)
+        .RequireClaim("production_scope", "all"))
+    .AddPolicy("security.manage", policy => policy.RequireClaim("permission", "security.manage")
+        .RequireClaim("production_scope", "all"))
+    .AddPolicy("catalog.manage", policy => policy.RequireClaim("permission", "catalog.manage")
         .RequireClaim("production_scope", "all"));
 
 var app = builder.Build();
@@ -69,6 +102,17 @@ app.MapHub<ProductionHub>("/hubs/production", options => options.CloseOnAuthenti
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+}
+
+if (app.Configuration.GetValue<bool>("Database:Migrate"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<ProductionDbContext>();
+    await db.Database.MigrateAsync();
+    if (app.Configuration.GetValue<bool>("Demo:Enabled"))
+    {
+        await DemoSeed.RunAsync(scope.ServiceProvider, app.Configuration);
+    }
 }
 
 app.Run();
