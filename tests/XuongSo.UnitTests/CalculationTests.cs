@@ -43,6 +43,6 @@ public sealed class CalculationTests
     [InlineData(2, true)]
     public void Overissue_approval_is_required_only_past_the_allowance(int requested, bool expected)
     {
-        Assert.Equal((decimal)expected, MaterialAllowance.RequiresApproval(21m, requested, 22m));
+        Assert.Equal(expected, MaterialAllowance.RequiresApproval(21m, requested, 22m));
     }
 }
