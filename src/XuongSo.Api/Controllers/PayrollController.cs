@@ -47,7 +47,13 @@ public sealed class PayrollController(
         }
 
         var error = await payroll.LockPeriodAsync(id, actor, cancellationToken);
-        return error is null ? NoContent() : Problem(statusCode: 404, title: "Payroll period not found.");
+        return error switch
+        {
+            null => NoContent(),
+            "unapproved_output" => Problem(statusCode: 409, title: "Production output must be approved before closing.",
+                detail: error),
+            _ => Problem(statusCode: 404, title: "Payroll period not found.")
+        };
     }
 
     [HttpPost("approvals")]

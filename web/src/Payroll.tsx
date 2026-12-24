@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Form, Input, InputNumber, Popconfirm, Select, Space, Table, Tag } from 'antd';
-import { api, download, json, money, today, type Session } from './api';
+import { ApiError, api, download, json, money, today, type Session } from './api';
 import type { Line, Payslip, Period } from './types';
 import { Failure } from './ui';
 
@@ -42,7 +42,11 @@ export function Payroll({ session }: { session: Session }) {
     download(path, filename, token) });
   return <div className="stack">
     <div className="section-heading"><div><h1>Lương khoán</h1><p>Duyệt sản lượng và đối chiếu phiếu lương theo bó.</p></div></div>
-    <Failure error={lines.error || periods.error || payslip.error || add.error || lock.error || approve.error || adjust.error || exportFile.error} />
+    <Failure error={lines.error || periods.error || payslip.error || add.error || approve.error || adjust.error || exportFile.error} />
+    {lock.error instanceof ApiError && lock.error.problem.detail === 'unapproved_output'
+      ? <Alert type="warning" showIcon message="Kỳ này còn sản lượng chưa duyệt"
+          description="Quản đốc cần duyệt các dòng sản lượng trước khi kế toán khóa kỳ." />
+      : <Failure error={lock.error} />}
     {session.permissions.includes('payroll.approve-output') && <Card title="Duyệt sản lượng theo ngày" className="form-card">
       <Form layout="vertical" initialValues={{ workDate: today() }} onFinish={(values) => approve.mutate(values)}>
         <Form.Item label="Chuyền" name="lineId" rules={[{ required: true }]}>

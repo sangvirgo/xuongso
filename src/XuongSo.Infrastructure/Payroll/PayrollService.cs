@@ -50,6 +50,14 @@ public sealed class PayrollService(ProductionDbContext db, TimeProvider clock)
 
         if (period.LockedAt is null)
         {
+            var hasUnapprovedOutput = await db.OutputEntries.AnyAsync(entry =>
+                entry.WorkDate >= period.FromDate && entry.WorkDate <= period.ToDate &&
+                entry.Status == OutputStatus.Open, cancellationToken);
+            if (hasUnapprovedOutput)
+            {
+                return "unapproved_output";
+            }
+
             period.LockedAt = clock.GetUtcNow();
             period.LockedBy = actor;
             await db.SaveChangesAsync(cancellationToken);
