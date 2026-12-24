@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Form, Input, Select, Table } from 'antd';
 import { ApiError, api, download, quantity, today, type Session } from './api';
-import type { Line } from './types';
+import type { Line, Order } from './types';
 import { Failure } from './ui';
 
 type ImportKind = 'catalog' | 'workers' | 'bom';
@@ -46,8 +46,11 @@ export function ExcelImport({ session }: { session: Session }) {
 
 export function Reports({ session }: { session: Session }) {
   const token = session.accessToken;
-  const [filters, setFilters] = useState<{ from: string; to: string; lineId?: number }>({ from: today(), to: today() });
+  const [filters, setFilters] = useState<{ from: string; to: string; lineId?: number; workOrderId?: number }>({ from: today(), to: today() });
   const line = filters.lineId ? `&lineId=${filters.lineId}` : '';
+  const order = filters.workOrderId ? `&workOrderId=${filters.workOrderId}` : '';
+  const orders = useQuery({ queryKey: ['orders'], enabled: session.permissions.includes('quality.read'),
+    queryFn: () => api<Order[]>('/api/production/orders', token) });
   const efficiency = useQuery({
     queryKey: ['efficiency', filters],
     queryFn: () => api<{ hourly: Metrics[]; daily: Metrics[] }>(
@@ -56,19 +59,24 @@ export function Reports({ session }: { session: Session }) {
   const pareto = useQuery({
     queryKey: ['pareto', filters], enabled: session.permissions.includes('quality.read'),
     queryFn: () => api<{ byOperation: DefectMetric[]; byWorker: DefectMetric[] }>(
-      `/api/quality/pareto?fromDate=${filters.from}&toDate=${filters.to}${line}`, token),
+      `/api/quality/pareto?fromDate=${filters.from}&toDate=${filters.to}${line}${order}`, token),
   });
   const lines = useQuery({ queryKey: ['lines'], queryFn: () => api<Line[]>('/api/production/lines', token) });
   const excel = useMutation({ mutationFn: () => download(
     `/api/reports/daily.xlsx?date=${filters.to}${line}`, `san-luong-${filters.to}.xlsx`, token) });
   return <div className="stack">
     <div className="section-heading"><div><h1>Báo cáo sản xuất</h1><p>Hiệu suất theo giờ và lỗi theo công đoạn, công nhân.</p></div></div>
-    <Failure error={efficiency.error || pareto.error || lines.error || excel.error} />
+    <Failure error={efficiency.error || pareto.error || lines.error || orders.error || excel.error} />
     <Card><Form layout="inline" initialValues={filters} className="period-form" onFinish={setFilters}>
       <Form.Item label="Từ ngày" name="from" rules={[{ required: true }]}><Input type="date" /></Form.Item>
       <Form.Item label="Đến ngày" name="to" rules={[{ required: true }]}><Input type="date" /></Form.Item>
       <Form.Item label="Chuyền" name="lineId"><Select allowClear placeholder="Tất cả"
         options={lines.data?.map(item => ({ value: item.id, label: item.name }))} /></Form.Item>
+      {session.permissions.includes('quality.read') && <Form.Item label="Lệnh sản xuất (lọc lỗi)" name="workOrderId">
+        <Select allowClear placeholder="Tất cả" options={orders.data?.map(item => ({
+          value: item.id, label: `${item.code} / ${item.productName}`,
+        }))} />
+      </Form.Item>}
       <Button htmlType="submit" type="primary">Áp dụng</Button>
       <Button loading={excel.isPending} onClick={() => excel.mutate()}>Xuất Excel ngày {filters.to}</Button>
     </Form></Card>

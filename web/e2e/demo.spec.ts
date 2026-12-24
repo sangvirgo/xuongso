@@ -45,8 +45,7 @@ test('operator output refreshes another tab and can no longer be edited after pa
   await login(watch, 'totruong1');
   await choose(watch, 'Lệnh sản xuất', /DEMO-NEW/);
   await expect(watch.getByText('Đang kết nối trực tiếp')).toBeVisible();
-  const firstOperation = watch.getByRole('row').filter({ hasText: '1. May thân' });
-  const bar = firstOperation.getByRole('progressbar');
+  const bar = watch.getByRole('progressbar', { name: 'May thân', exact: true });
   const previous = Number(await bar.getAttribute('aria-valuenow'));
 
   await openPage(page, 'Ghi sản lượng');
@@ -79,7 +78,7 @@ test('operator output refreshes another tab and can no longer be edited after pa
     response.request().method() === 'PUT' && response.url().includes('/api/production/output/'));
   await page.getByRole('button', { name: 'Lưu chỉnh sửa' }).click();
   expect((await result).status()).toBe(409);
-  await expect(page.getByText('period_locked')).toBeVisible();
+  await expect(page.getByText('Kỳ lương đã khóa', { exact: true })).toBeVisible();
   await capture(page, '05-edit-rejected');
 });
 

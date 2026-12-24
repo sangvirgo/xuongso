@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  App as AntApp, Button, ConfigProvider, Form, Input, Layout, Menu, theme,
+  App as AntApp, Button, ConfigProvider, Form, Input, Menu, theme,
 } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, ContainerOutlined, LogoutOutlined,
@@ -15,6 +15,7 @@ import { Payroll } from './Payroll';
 import { ExcelImport, Reports } from './Reports';
 import { Failure } from './ui';
 import 'antd/dist/reset.css';
+import '@fontsource-variable/ibm-plex-sans';
 import './styles.css';
 
 const sessionKey = 'xuongso.session';
@@ -31,6 +32,10 @@ function sessionFromStorage(): Session | null {
   }
 }
 
+function Brand() {
+  return <div className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>XưởngSố</div>;
+}
+
 function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   const login = useMutation({
     mutationFn: (credentials: { username: string; password: string }) =>
@@ -39,9 +44,11 @@ function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   });
   return <main className="login">
     <div className="login-side">
-      <div className="brand"><span className="brand-mark"><AppstoreOutlined /></span>XưởngSố</div>
-      <div className="login-visual" aria-hidden="true"><span /><span /><span /><span /><i /><i /><i /></div>
-      <p>Điều hành sản xuất xưởng may</p>
+      <Brand />
+      <div className="login-edition">
+        <div className="pattern-cut" aria-hidden="true"><span /><span /><span /></div>
+        <p>Điều hành<br />xưởng may</p>
+      </div>
     </div>
     <section className="login-panel">
       <div className="login-form">
@@ -65,7 +72,7 @@ function Workspace({ session, signOut }: { session: Session; signOut: () => void
   const [page, setPage] = useState('');
   const includes = (permission: string) => session.permissions.includes(permission);
   const pages: Array<{ key: string; label: string; icon: ReactNode; content: ReactNode; allowed: boolean }> = [
-    { key: 'dashboard', label: 'Tiến độ', icon: <AppstoreOutlined />, content: <Dashboard session={session} />, allowed: includes('production.read') },
+    { key: 'dashboard', label: 'Tiến độ', icon: <AppstoreOutlined />, content: <Dashboard session={session} onRecord={() => setPage('record')} />, allowed: includes('production.read') },
     { key: 'record', label: 'Ghi sản lượng', icon: <PlusSquareOutlined />, content: <RecordProduction session={session} />, allowed: includes('production.write') },
     { key: 'inventory', label: 'Kho vật tư', icon: <ContainerOutlined />, content: <Inventory session={session} />, allowed: includes('inventory.read') },
     { key: 'payroll', label: 'Lương khoán', icon: <TeamOutlined />, content: <Payroll session={session} />,
@@ -75,24 +82,27 @@ function Workspace({ session, signOut }: { session: Session; signOut: () => void
   ];
   const available = pages.filter(item => item.allowed);
   const current = available.find(item => item.key === page) ?? available[0];
-  return <Layout className="shell">
-    <Layout.Sider className="sidebar" width={226} breakpoint="md" collapsedWidth={0} theme="dark">
-      <div className="brand"><span className="brand-mark"><AppstoreOutlined /></span>XưởngSố</div>
-      <Menu theme="dark" mode="inline" selectedKeys={current ? [current.key] : []}
-        items={available.map(({ key, label, icon }) => ({ key, label, icon }))}
-        onClick={({ key }) => setPage(key)} />
-    </Layout.Sider>
-    <Layout className="workspace">
-      <Layout.Header className="topbar">
-        <span className="topbar-title">{current?.label ?? 'XưởngSố'}</span>
+  return <div className="shell">
+    <aside className="sidebar">
+      <Brand />
+      <nav aria-label="Điều hướng XưởngSố">
+        <Menu mode="inline" selectedKeys={current ? [current.key] : []}
+          items={available.map(({ key, label, icon }) => ({ key, label, icon }))}
+          onClick={({ key }) => setPage(key)} />
+      </nav>
+    </aside>
+    <div className="workspace">
+      <header className="topbar">
+        <span className="topbar-title"><span>Điều hành xưởng may</span>
+          <span aria-hidden="true">/</span><strong>{current?.label ?? 'XưởngSố'}</strong></span>
         <div className="account"><strong>{session.username}</strong>
           <Button type="text" icon={<LogoutOutlined />} onClick={signOut}>Đăng xuất</Button></div>
-      </Layout.Header>
-      <Layout.Content className="content" key={current?.key}>
+      </header>
+      <main className="content" key={current?.key}>
         {current?.content ?? <p>Tài khoản chưa được cấp quyền sử dụng các chức năng.</p>}
-      </Layout.Content>
-    </Layout>
-  </Layout>;
+      </main>
+    </div>
+  </div>;
 }
 
 function Root() {
@@ -105,8 +115,17 @@ function Root() {
   }
   return <ConfigProvider virtual={false} theme={{
     algorithm: theme.defaultAlgorithm,
-    token: { colorPrimary: '#176a59', colorInfo: '#176a59', borderRadius: 8, fontFamily: 'Inter, system-ui, sans-serif' },
-    components: { Layout: { siderBg: '#123632', bodyBg: '#f2f5f4' }, Menu: { darkItemBg: '#123632', darkItemSelectedBg: '#1f7060' } },
+    token: {
+      colorPrimary: '#344d7f', colorInfo: '#344d7f', colorText: '#262b32', colorTextSecondary: '#555b67',
+      colorBorder: '#d8d9db', colorBgContainer: '#fffefa', borderRadius: 6, controlHeight: 36,
+      fontFamily: '"IBM Plex Sans Variable", "Segoe UI", system-ui, sans-serif',
+    },
+    components: {
+      Menu: { itemSelectedBg: '#e4e9f4', itemSelectedColor: '#263c6a', itemBg: 'transparent',
+        itemHeight: 40, itemMarginInline: 0 },
+      Card: { headerBg: '#fffefa', headerFontSize: 15 },
+      Table: { headerBg: '#f1f1ee', headerColor: '#424956', rowHoverBg: '#f1f3f7' },
+    },
   }}>
     <AntApp><QueryClientProvider client={queryClient}>
       {session ? <Workspace session={session} signOut={() => saveSession(null)} /> : <Login onLogin={saveSession} />}
