@@ -6,6 +6,12 @@ namespace XuongSo.Api.Security;
 
 internal static partial class DemoSeed
 {
+    private static readonly string[] DefectCodes =
+    [
+        "BỎ MŨI", "LỆCH ĐƯỜNG MAY", "BỎ MŨI", "Ố BẨN", "BỎ MŨI", "LỆCH ĐƯỜNG MAY", "ĐỨT CHỈ", "Ố BẨN", "BỎ MŨI",
+        "LỆCH ĐƯỜNG MAY", "SAI CỠ"
+    ];
+
     private static async Task SeedMaterialsAndDefectsAsync(ProductionDbContext db, WorkOrder[] orders,
         List<OutputEntry> outputs)
     {
@@ -34,7 +40,7 @@ internal static partial class DemoSeed
 
         db.Set<DefectEntry>().AddRange(outputs.Select(output => new DefectEntry
         {
-            OutputEntryId = output.Id, DefectCode = output.Id % 2 == 0 ? "LOOSE-SEAM" : "STAINS",
+            OutputEntryId = output.Id, DefectCode = DefectCodes[output.Id % DefectCodes.Length],
             Quantity = output.DefectQuantity
         }));
         await db.SaveChangesAsync();

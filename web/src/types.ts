@@ -26,3 +26,16 @@ export type Payslip = {
   lines: Array<{ entryId: number; bundleQrCode: string; operationName: string; workDate: string;
     goodQuantity: number; pieceRate: number; amount: number; adjustsEntryId: number | null }>;
 };
+export type OverviewDay = {
+  lineId: number; date: string; finishedQuantity: number; goodQuantity: number; defectQuantity: number; efficiency: number | null;
+};
+export type OverviewOrder = {
+  id: number; code: string; productName: string; lineName: string; quantity: number; finishedQuantity: number;
+  dueDate: string; dailyPace: number; requiredPace: number; status: string;
+};
+export type OverviewReport = {
+  date: string; lines: Line[]; days: OverviewDay[]; orders: OverviewOrder[];
+  defects: Array<{ defectCode: string; quantity: number; cumulativePercent: number }>;
+  activity: Array<{ id: number; recordedAt: string; lineName: string; orderCode: string; operationName: string;
+    workerName: string; goodQuantity: number; defectQuantity: number }>;
+};

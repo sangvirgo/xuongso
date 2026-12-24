@@ -15,6 +15,7 @@ public static class ReportingRegistration
 
         services.AddScoped<WorkbookImporter>();
         services.AddScoped<ReportQueries>();
+        services.AddScoped<OverviewQueries>();
         services.AddScoped(provider =>
         {
             var timeZoneId = provider.GetRequiredService<IConfiguration>()["Production:TimeZone"] ?? "Asia/Ho_Chi_Minh";

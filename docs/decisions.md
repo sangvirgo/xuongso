@@ -24,6 +24,12 @@ View `vw_HourlyOutput` nhóm sản lượng theo chuyền, ngày làm việc và
 
 Tác vụ nền cập nhật bảng tổng mỗi 5 phút và tính lại trạng thái lệnh. Endpoint hiệu suất chỉ đọc bảng tổng. Dapper đọc kết quả đã tổng hợp và gọi `sp_PayrollForPeriod` cho báo cáo kỳ. Việc cập nhật cùng một dữ liệu nguồn cho cùng kết quả, kể cả khi chạy lại sau lỗi.
 
+## Tổng quan và giả lập
+
+Trang tổng quan lấy mọi số liệu trong một request qua Dapper `QueryMultiple`. Thành phẩm chỉ tính ở công đoạn cuối. Sản lượng và lỗi đọc từ dòng ghi nhận để cập nhật ngay, còn hiệu suất đọc bảng tổng theo giờ. Tổ trưởng chỉ nhận dữ liệu của chuyền mình.
+
+Chế độ giả lập là một `BackgroundService` mặc định tắt. Mỗi lượt tạo scope riêng vì `DbContext` là scoped, và ghi qua `OutputWriter` như người dùng thật.
+
 ## Xuất kho và nhật ký
 
 Các lần xuất cùng vật tư dùng chung khóa trên dòng vật tư để không đọc tồn hoặc tổng xuất đã cũ. Cập nhật tồn và phê duyệt phiếu được ghi trong cùng transaction. Interceptor lưu ảnh chụp trước/sau của dữ liệu nghiệp vụ trong transaction đó. Các trường xác thực như mật khẩu băm và token Identity nằm ngoài nhật ký nghiệp vụ.

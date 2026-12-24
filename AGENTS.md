@@ -10,6 +10,8 @@ docker compose up -d --build     # giao diện :4173, API :8080
 docker compose down              # thêm -v sẽ xóa dữ liệu demo, hỏi người dùng trước
 ```
 
+`XUONGSO_SIMULATE=true` bật tác vụ tự ghi sản lượng. Mặc định tắt, và không bật khi chạy test.
+
 Tài khoản và mật khẩu demo nằm trong README.
 
 ## Sau khi sửa giao diện
@@ -57,5 +59,6 @@ docker compose -p xuongso-e2e down -v
 - Chữ trên giao diện viết bằng tiếng Việt. Mã lỗi API giữ nguyên, dịch trong `messageOf` ở `web/src/api.ts`.
 - Ngày hiển thị qua `dateLabel` và `hourLabel`.
 - Ghi sản lượng, lương và kho phải giữ khóa SQL và transaction hiện có. Thay đổi ở đó cần integration test.
+- Biểu đồ dùng component trong `web/src/charts.tsx`. Màu theo chuyền, không đổi khi lọc.
 - Migration dùng cột vừa thêm phải tách thành lệnh `Sql()` riêng, vì SQL Server biên dịch cả batch trước khi chạy.
 - Không commit `.env`, khóa hoặc dữ liệu thật.

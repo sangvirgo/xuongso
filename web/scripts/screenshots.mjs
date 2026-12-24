@@ -162,6 +162,7 @@ async function checkPages() {
 async function captureLiveUpdate() {
   const viewport = { width: 760, height: 850 };
   const [entry, board] = await Promise.all([open('totruong1', viewport), open('totruong1', viewport)]);
+  await go(board, 'Tiến độ');
   await choose(board, 'Lệnh sản xuất', /DEMO-NEW/);
   await board.getByText('Đang kết nối trực tiếp').waitFor();
   await findBundle(entry);
@@ -218,9 +219,9 @@ async function captureReports(name, viewport) {
   await snap(page, name);
 }
 
-async function captureDashboard(name, viewport) {
-  const page = await open('totruong1', viewport);
-  await choose(page, 'Lệnh sản xuất', /DEMO-NEW/);
+async function captureOverview(name, viewport) {
+  const page = await open('quandoc', viewport);
+  await page.getByRole('heading', { name: 'Thành phẩm mỗi ngày' }).waitFor();
   await page.getByText('Đang kết nối trực tiếp').waitFor();
   await snap(page, name);
 }
@@ -262,14 +263,14 @@ async function composeImages() {
   mkdirSync(images, { recursive: true });
   const cards = ['inventory', 'payroll', 'reports', 'import-error'].map(name =>
     render(join(images, `${name}.png`), 1040, 732, `<div style="padding:32px">${frame(name)}</div>`));
-  const hero = render(join(images, 'hero.png'), 1280, 720, `
+  const hero = render(join(images, 'hero.png'), 1280, 1100, `
     <div style="height:100vh;overflow:hidden;background:#344d7f;color:#fffefa;position:relative">
       <div style="padding:56px 64px"><div style="font-size:60px;font-weight:700;letter-spacing:-1.5px">XưởngSố</div>
       <div style="font-size:24px;margin-top:6px;color:#dfe5f1">Từ mã QR trên bó hàng đến phiếu lương của công nhân</div></div>
-      <div style="position:absolute;left:64px;right:64px;top:208px;color:#262b32">${frame('dashboard')}</div></div>`);
+      <div style="position:absolute;left:64px;right:64px;top:208px;color:#262b32">${frame('overview')}</div></div>`);
   const mobile = render(join(images, 'mobile.png'), 1280, 860, `
     <div style="padding:48px 64px;display:grid;grid-template-columns:repeat(3,336px);justify-content:space-between">
-      ${['phone-dashboard', 'phone-entry', 'phone-reports'].map(name => `<div class="phone">${image(name)}</div>`).join('')}</div>`);
+      ${['phone-overview', 'phone-entry', 'phone-reports'].map(name => `<div class="phone">${image(name)}</div>`).join('')}</div>`);
   const captions = [['Tổ trưởng nhập 6 sản phẩm', 'Bảng tiến độ: May thân 82%'],
     ['Bấm ghi, sản lượng đã lưu', 'Bảng tự nhảy lên 88%, không tải lại trang']];
   const steps = captions.map(([left, right], step) => render(join(raw, `live-${step}.png`), 1280, 810, `
@@ -289,6 +290,7 @@ try {
   browser = await launch();
   await checkPages();
   if (!checkOnly) {
+    await Promise.all([captureOverview('overview', { width: 1360, height: 1130 }), captureOverview('phone-overview', phone)]);
     const { lineId, workerId } = await recordSampleOutput();
     await Promise.all([
       captureLiveUpdate(), captureInventory(), captureImportError(), captureReports('reports', desktop),
@@ -296,7 +298,7 @@ try {
       open('totruong1', phone).then(async page => { await findBundle(page); await snap(page, 'phone-entry'); }),
     ]);
     await call(await signIn('quandoc'), '/api/payroll/approvals', { lineId, workDate: day(0) });
-    await Promise.all([captureDashboard('dashboard', desktop), captureDashboard('phone-dashboard', phone), capturePayroll(workerId)]);
+    await capturePayroll(workerId);
     await composeImages();
     console.log(`PASS images written to ${images}`);
   }

@@ -11,7 +11,7 @@ function remaining(order: Order, today: string) {
   return days === 0 ? 'Giao hôm nay' : `Còn ${quantity.format(days)} ngày`;
 }
 
-const statuses: Record<string, { title: string; tone: string }> = {
+export const statuses: Record<string, { title: string; tone: string }> = {
   AtRisk: { title: 'Có nguy cơ trễ', tone: 'risk' },
   Completed: { title: 'Đã hoàn thành', tone: 'done' },
   InProgress: { title: 'Đang sản xuất', tone: 'active' },

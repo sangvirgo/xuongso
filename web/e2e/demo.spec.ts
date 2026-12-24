@@ -45,6 +45,7 @@ test('operator output refreshes another tab and can no longer be edited after pa
   await watch.goto('/');
   // Session storage is tab-scoped. Sign in on the second tab and wait for the actual subscription.
   await login(watch, 'totruong1');
+  await openPage(watch, 'Tiến độ');
   await choose(watch, 'Lệnh sản xuất', /DEMO-NEW/);
   await expect(watch.getByText('Đang kết nối trực tiếp')).toBeVisible();
   const bar = watch.getByRole('progressbar', { name: 'May thân', exact: true });

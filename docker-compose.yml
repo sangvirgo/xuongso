@@ -31,6 +31,7 @@ services:
       Authentication__SigningKey: ${XUONGSO_SIGNING_KEY:-xuongso-local-demo-signing-key-2026-change-me}
       Database__Migrate: "true"
       Demo__Enabled: "true"
+      Demo__Simulate: ${XUONGSO_SIMULATE:-false}
       Demo__Password: ${XUONGSO_DEMO_PASSWORD:-XuongSo-Demo!2026}
       Production__TimeZone: Asia/Ho_Chi_Minh
     ports:

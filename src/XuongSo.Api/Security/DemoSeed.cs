@@ -16,6 +16,27 @@ internal static partial class DemoSeed
         "inventory.read", "inventory.issue", "inventory.manage-bom", "inventory.approve-overissue", "quality.read"
     ];
 
+    private static readonly string[] ShirtRoute =
+    [
+        "May thân", "Ráp vai", "Vắt sổ vai", "May bo cổ", "Tra cổ", "Diễu cổ", "Tra tay", "Vắt sổ tay",
+        "Ráp sườn", "Vắt sổ sườn", "May lai tay", "May lai áo", "Gắn nhãn", "Cắt chỉ", "Kiểm và đóng gói"
+    ];
+
+    private static readonly string[] PoloRoute =
+    [
+        "May thân", "May nẹp", "Diễu nẹp", "Ráp vai", "Vắt sổ vai", "May lá cổ", "Lộn cổ", "Tra cổ", "Diễu cổ",
+        "Tra tay", "Vắt sổ tay", "May bo tay", "Ráp sườn", "Vắt sổ sườn", "Xẻ tà", "May lai áo", "Thùa khuy",
+        "Đính nút", "Cắt chỉ", "Kiểm và đóng gói"
+    ];
+
+    // Ten days of output for DEMO-ONTIME, DEMO-RISK and DEMO-DONE. DEMO-DONE must add up to its order quantity.
+    private static readonly int[][] DailyOutput =
+    [
+        [24, 26, 25, 29, 31, 28, 33, 34, 32, 36],
+        [14, 13, 12, 13, 10, 9, 8, 8, 7, 6],
+        [15, 18, 17, 21, 22, 19, 23, 22, 20, 23]
+    ];
+
     public static async Task RunAsync(IServiceProvider services, IConfiguration configuration)
     {
         var db = services.GetRequiredService<ProductionDbContext>();
@@ -115,13 +136,13 @@ internal static partial class DemoSeed
         await db.SaveChangesAsync();
 
         var operations = new List<Operation>();
-        foreach (var (product, count) in new[] { (shirt, 15), (polo, 20) })
+        foreach (var (product, count) in new[] { (shirt, ShirtRoute.Length), (polo, PoloRoute.Length) })
         {
             for (var sequence = 1; sequence <= count; sequence++)
             {
                 operations.Add(new Operation
                 {
-                    ProductId = product.Id, Sequence = sequence, Name = sequence == 1 ? "May thân" : $"Công đoạn {sequence}",
+                    ProductId = product.Id, Sequence = sequence, Name = (product == shirt ? ShirtRoute : PoloRoute)[sequence - 1],
                     SamMinutes = 0.5m + sequence * 0.1m, PieceRate = 1400 + sequence * 100
                 });
             }
@@ -130,9 +151,9 @@ internal static partial class DemoSeed
         var orders = new[]
         {
             NewOrder("DEMO-NEW", shirt.Id, lines[0].Id, 100, today.AddDays(15), WorkOrderStatus.New),
-            NewOrder("DEMO-ONTIME", shirt.Id, lines[0].Id, 200, today.AddDays(20), WorkOrderStatus.InProgress),
+            NewOrder("DEMO-ONTIME", shirt.Id, lines[0].Id, 600, today.AddDays(20), WorkOrderStatus.InProgress),
             NewOrder("DEMO-RISK", polo.Id, lines[1].Id, 500, today.AddDays(2), WorkOrderStatus.AtRisk),
-            NewOrder("DEMO-DONE", polo.Id, lines[2].Id, 100, today.AddDays(10), WorkOrderStatus.Completed)
+            NewOrder("DEMO-DONE", polo.Id, lines[2].Id, 200, today.AddDays(10), WorkOrderStatus.Completed)
         };
         db.Operations.AddRange(operations);
         db.WorkOrders.AddRange(orders);
@@ -160,10 +181,14 @@ internal static partial class DemoSeed
                 db.Add(new LineStaffing
                 {
                     LineId = order.LineId, Hour = date.ToDateTime(new TimeOnly(9, 0)),
-                    Headcount = active.Length, WorkingMinutes = day % 3 == 0 ? 45 : 60
+                    Headcount = active.Length, WorkingMinutes = 60
                 });
-                foreach (var operation in operations.Where(step => step.ProductId == order.ProductId))
+                var route = operations.Where(step => step.ProductId == order.ProductId).ToArray();
+                foreach (var operation in route)
                 {
+                    // Earlier operations run slightly ahead, which leaves unfinished pieces between stations.
+                    var upstreamExtra = order.Status != WorkOrderStatus.Completed &&
+                        route.Length - operation.Sequence > day * route.Length / 10;
                     var output = new OutputEntry
                     {
                         WorkDate = date,
@@ -171,8 +196,8 @@ internal static partial class DemoSeed
                         BundleId = bundles[orderIndex].Id,
                         OperationId = operation.Id,
                         WorkerId = active[(operation.Sequence + day) % active.Length].Id,
-                        GoodQuantity = orderIndex == 2 ? 3 : 10,
-                        DefectQuantity = (day + operation.Sequence) % 9 == 0 ? 1 : 0,
+                        GoodQuantity = DailyOutput[orderIndex - 1][day] + (upstreamExtra ? 1 : 0),
+                        DefectQuantity = (day * 3 + operation.Sequence * 2 + orderIndex) % 11 == 0 ? 1 + operation.Sequence % 2 : 0,
                         Status = OutputStatus.Approved,
                         RecordedBy = "demo",
                         ApprovedPieceRate = operation.PieceRate

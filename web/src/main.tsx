@@ -5,11 +5,12 @@ import {
 } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, ContainerOutlined, LogoutOutlined,
-  PlusSquareOutlined, TeamOutlined, UploadOutlined,
+  LineChartOutlined, PlusSquareOutlined, TeamOutlined, UploadOutlined,
 } from '@ant-design/icons';
 import viVN from 'antd/locale/vi_VN';
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query';
 import { api, json, type Session } from './api';
+import { Overview } from './Overview';
 import { Dashboard, RecordProduction } from './Production';
 import { Inventory } from './Inventory';
 import { Payroll } from './Payroll';
@@ -73,6 +74,7 @@ function Workspace({ session, signOut }: { session: Session; signOut: () => void
   const [page, setPage] = useState('');
   const includes = (permission: string) => session.permissions.includes(permission);
   const pages: Array<{ key: string; label: string; icon: ReactNode; content: ReactNode; allowed: boolean }> = [
+    { key: 'overview', label: 'Tổng quan', icon: <LineChartOutlined />, content: <Overview session={session} />, allowed: includes('production.read') },
     { key: 'dashboard', label: 'Tiến độ', icon: <AppstoreOutlined />, content: <Dashboard session={session} onRecord={() => setPage('record')} />, allowed: includes('production.read') },
     { key: 'record', label: 'Ghi sản lượng', icon: <PlusSquareOutlined />, content: <RecordProduction session={session} />, allowed: includes('production.write') },
     { key: 'inventory', label: 'Kho vật tư', icon: <ContainerOutlined />, content: <Inventory session={session} />, allowed: includes('inventory.read') },

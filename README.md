@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="docs/images/hero.png" alt="XưởngSố: bảng tiến độ sản xuất của xưởng may" width="100%">
+<img src="docs/images/hero.png" alt="XưởngSố: trang tổng quan với thành phẩm, hiệu suất chuyền và lệnh có nguy cơ trễ" width="100%">
 
 <h1>XưởngSố</h1>
 
 **Hệ thống điều hành sản xuất (MES) thu nhỏ cho xưởng may**<br>
-Theo dõi lệnh may, ghi sản lượng theo bó, xuất vật tư và tính lương khoán.
+Theo dõi xưởng theo thời gian thực, ghi sản lượng theo bó, xuất vật tư và tính lương khoán.
 
 [![Acceptance checks](https://github.com/sangvirgo/xuongso/actions/workflows/ci.yml/badge.svg)](https://github.com/sangvirgo/xuongso/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
@@ -57,6 +57,7 @@ Tổ trưởng dùng được ngay trên điện thoại tại chuyền:
 
 | Bài toán | Luồng trong ứng dụng |
 | --- | --- |
+| **Tổng quan xưởng** | Thành phẩm, tỷ lệ lỗi, hiệu suất, tốc độ đang làm so với tốc độ cần để kịp hạn |
 | **Theo dõi đơn hàng** | Lệnh sản xuất, QR theo bó, tiến độ từng công đoạn, dự báo trễ |
 | **Ghi sản lượng** | Ghi theo bó, công nhân và công đoạn, có kiểm tra số lượng |
 | **Lương khoán** | Duyệt theo ngày, khóa kỳ, dòng điều chỉnh, phiếu lương truy ngược từng bó |
@@ -75,6 +76,8 @@ Tổ trưởng dùng được ngay trên điện thoại tại chuyền:
 | Khóa kỳ khi còn sản lượng chưa duyệt | Từ chối khóa. Kỳ đã khóa chỉ được bù bằng dòng điều chỉnh ở kỳ đang mở | [PayrollService.cs](src/XuongSo.Infrastructure/Payroll/PayrollService.cs) |
 | Nhiều phiếu cùng xuất một vật tư | Trừ tồn và duyệt phiếu trong cùng transaction, tồn không âm | [InventoryWriter.cs](src/XuongSo.Infrastructure/Inventory/InventoryWriter.cs) |
 | Truy vết thay đổi | EF Core interceptor lưu JSON trước/sau của dữ liệu nghiệp vụ | [AuditInterceptor.cs](src/XuongSo.Infrastructure/Security/AuditInterceptor.cs) |
+| Dự báo trễ hạn | So tốc độ 3 ngày gần nhất với tốc độ cần, dùng chung quy tắc Domain với bảng tiến độ | [OverviewQueries.cs](src/XuongSo.Infrastructure/Reporting/OverviewQueries.cs) |
+| Giả lập xưởng | `BackgroundService` ghi qua `OutputWriter`, nên vẫn chịu mọi khóa và quy tắc | [ShopFloorSimulator.cs](src/XuongSo.Api/Demo/ShopFloorSimulator.cs) |
 | Báo cáo không quét lại dữ liệu gốc | Tác vụ nền cập nhật bảng tổng mỗi 5 phút, Dapper đọc kết quả | [ReportingRefresh.cs](src/XuongSo.Infrastructure/Reporting/ReportingRefresh.cs) |
 
 Lý do chọn từng cách nằm trong [quyết định kỹ thuật](docs/decisions.md).
@@ -88,6 +91,14 @@ docker compose up -d --build
 ```
 
 Mở **http://localhost:4173** và đăng nhập bằng mật khẩu chung `XuongSo-Demo!2026`.
+
+Muốn xem xưởng tự chạy, bật chế độ giả lập rồi mở trang **Tổng quan** bằng tài khoản `quandoc`:
+
+```sh
+XUONGSO_SIMULATE=true docker compose up -d --build
+```
+
+Cứ 3 giây một lượt sản lượng được ghi qua đúng luồng nghiệp vụ thật, biểu đồ và danh sách tự cập nhật. Nút **Toàn màn hình** dùng cho màn hình treo tại xưởng.
 
 | Tài khoản | Vai trò | Thử ngay |
 | --- | --- | --- |
@@ -165,7 +176,7 @@ Audit log lưu loại bản ghi, khóa và JSON trước/sau mỗi thay đổi n
 | Bộ kiểm tra | Số lượng | Phạm vi |
 | --- | ---: | --- |
 | Unit test | 32 | Quy tắc tính toán trong Domain |
-| Integration test | 31 | API và SQL Server thật qua Testcontainers |
+| Integration test | 36 | API và SQL Server thật qua Testcontainers |
 | Smoke test | 9 bước | Từ quét bó đến phiếu lương trên Docker Compose |
 | Playwright | 3 kịch bản | Nhập Excel, ghi sản lượng và khóa kỳ, xuất vượt định mức |
 
