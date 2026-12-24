@@ -1,0 +1,62 @@
+name: Acceptance checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build backend
+        run: dotnet build -warnaserror
+      - name: Unit tests
+        run: dotnet test tests/XuongSo.UnitTests --no-build
+      - name: Integration tests
+        run: dotnet test tests/XuongSo.IntegrationTests --no-build
+      - name: Start Compose
+        run: docker compose up -d --build
+      - name: Wait for the API
+        run: curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/health/live
+      - name: Wait for the web app
+        run: curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:4173/
+      - name: Compose smoke test
+        run: ./scripts/smoke.sh
+      - name: Build web and install Playwright browsers
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Browser tests
+        working-directory: web
+        env:
+          WEB_URL: http://127.0.0.1:4173
+          API_URL: http://127.0.0.1:8080
+        run: npx playwright test
+      - name: Upload browser screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            docs/screenshots/
+            web/playwright-report/
+            web/test-results/
+          if-no-files-found: ignore
+      - name: Compose service logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop Compose
+        if: always()
+        run: docker compose down --volumes
