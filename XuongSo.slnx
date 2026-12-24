@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/XuongSo.Api/XuongSo.Api.csproj" />
+    <Project Path="src/XuongSo.Domain/XuongSo.Domain.csproj" />
+    <Project Path="src/XuongSo.Infrastructure/XuongSo.Infrastructure.csproj" />
+  </Folder>
+</Solution>

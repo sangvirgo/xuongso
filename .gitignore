@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+TestResults/
+.env
+.env.*
+!.env.example
+node_modules/
+web/dist/
+playwright-report/
+test-results/
+*.user

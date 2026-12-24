@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../XuongSo.Domain/XuongSo.Domain.csproj" />
+  </ItemGroup>
+</Project>
