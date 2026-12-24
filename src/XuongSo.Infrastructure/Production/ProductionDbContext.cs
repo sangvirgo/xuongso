@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using XuongSo.Infrastructure.Payroll;
 
 namespace XuongSo.Infrastructure.Production;
 
@@ -11,6 +12,8 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
     public DbSet<Bundle> Bundles => Set<Bundle>();
     public DbSet<OutputEntry> OutputEntries => Set<OutputEntry>();
+
+    public DbSet<PayPeriod> PayPeriods => Set<PayPeriod>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -60,9 +63,18 @@ public sealed class ProductionDbContext(DbContextOptions<ProductionDbContext> op
             entity.HasOne<WorkOrder>().WithMany().HasForeignKey(x => x.WorkOrderId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        model.Entity<PayPeriod>(entity =>
+        {
+            entity.Property(x => x.LockedBy).HasMaxLength(200);
+            entity.HasIndex(x => x.FromDate).IsUnique();
+        });
+
         model.Entity<OutputEntry>(entity =>
         {
             entity.Property(x => x.RecordedBy).HasMaxLength(200);
+            entity.Property(x => x.Reason).HasMaxLength(500);
+            entity.Property(x => x.ApprovedPieceRate).HasPrecision(18, 4);
+            entity.HasOne<OutputEntry>().WithMany().HasForeignKey(x => x.AdjustsEntryId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(x => x.RowVersion).IsRowVersion();
             entity.HasIndex(x => new { x.WorkDate, x.BundleId });
             entity.HasIndex(x => new { x.WorkerId, x.WorkDate });

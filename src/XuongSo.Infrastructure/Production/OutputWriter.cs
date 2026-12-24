@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using XuongSo.Domain.Production;
+using XuongSo.Infrastructure.Payroll;
 
 namespace XuongSo.Infrastructure.Production;
 
@@ -21,6 +22,11 @@ public sealed class OutputWriter(ProductionDbContext db, TimeProvider clock)
         CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        if (await db.PayPeriods.HoldForDate(input.WorkDate).AnyAsync(period => period.LockedAt != null, cancellationToken))
+        {
+            return new(null, null, "period_locked");
+        }
 
         // Lock this bundle before calculating totals so different entries cannot race past the quota.
         var bundle = await db.Bundles
@@ -53,6 +59,11 @@ public sealed class OutputWriter(ProductionDbContext db, TimeProvider clock)
             if (!entry.RowVersion.AsSpan().SequenceEqual(edit.RowVersion))
             {
                 return new(null, null, "stale_version");
+            }
+
+            if (entry.AdjustsEntryId is not null)
+            {
+                return new(null, null, "immutable_adjustment");
             }
 
             if (entry.Status == OutputStatus.Approved)

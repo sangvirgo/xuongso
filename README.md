@@ -41,3 +41,13 @@ Khi sửa sản lượng, gửi `output` và `rowVersion` (Base64) từ lần gh
 `SubscribeToLine(lineId)` và nghe sự kiện `OutputChanged` để tải lại tiến độ.
 
 Identity, dữ liệu demo, test tích hợp và các phần P3–P8 đang chờ triển khai.
+
+## API lương khoán
+
+| Phương thức | Đường dẫn | Quyền |
+| --- | --- | --- |
+| POST | `/api/payroll/periods` | `payroll.manage-periods` |
+| PUT | `/api/payroll/periods/{id}/lock` | `payroll.manage-periods` |
+| POST | `/api/payroll/approvals` | `payroll.approve-output` |
+| POST | `/api/payroll/output/{id}/adjustments` | `payroll.adjust-output` |
+| GET | `/api/payroll/periods/{periodId}/workers/{workerId}/payslip` | `payroll.read` |

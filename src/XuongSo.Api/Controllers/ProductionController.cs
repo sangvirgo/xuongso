@@ -121,7 +121,8 @@ public sealed class ProductionController(
             var statusCode = result.Error switch
             {
                 "not_found" => 404,
-                "stale_version" or "approved_entry" or "immutable_output_fields" => 409,
+                "stale_version" or "approved_entry" or "period_locked" or
+                    "immutable_adjustment" or "immutable_output_fields" => 409,
                 _ => 422
             };
             return Problem(statusCode: statusCode, title: "Output could not be saved.", detail: result.Error);

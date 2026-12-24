@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using XuongSo.Api.Payroll;
 using XuongSo.Api.Production;
+using XuongSo.Infrastructure.Payroll;
 using XuongSo.Infrastructure.Production;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +15,8 @@ builder.Services.AddSignalR();
 builder.Services.AddDbContext<ProductionDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("Production")));
 builder.Services.AddScoped<OutputWriter>();
+builder.Services.AddScoped<PayrollService>();
+builder.Services.AddScoped<AdjustmentWriter>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
 {
@@ -40,7 +44,19 @@ builder.Services.AddAuthorizationBuilder()
         .RequireAssertion(context => ProductionAccess.CanAccessProduction(context.User)))
     .AddPolicy(ProductionAccess.Write, policy => policy.RequireAuthenticatedUser()
         .RequireClaim("permission", ProductionAccess.Write)
-        .RequireAssertion(context => ProductionAccess.CanAccessProduction(context.User)));
+        .RequireAssertion(context => ProductionAccess.CanAccessProduction(context.User)))
+    .AddPolicy(PayrollPermissions.Approve, policy => policy.RequireAuthenticatedUser()
+        .RequireClaim("permission", PayrollPermissions.Approve)
+        .RequireAssertion(context => ProductionAccess.CanAccessProduction(context.User)))
+    .AddPolicy(PayrollPermissions.Adjust, policy => policy.RequireAuthenticatedUser()
+        .RequireClaim("permission", PayrollPermissions.Adjust)
+        .RequireAssertion(context => ProductionAccess.CanAccessProduction(context.User)))
+    .AddPolicy(PayrollPermissions.Manage, policy => policy.RequireAuthenticatedUser()
+        .RequireClaim("permission", PayrollPermissions.Manage)
+        .RequireClaim("production_scope", "all"))
+    .AddPolicy(PayrollPermissions.Read, policy => policy.RequireAuthenticatedUser()
+        .RequireClaim("permission", PayrollPermissions.Read)
+        .RequireClaim("production_scope", "all"));
 
 var app = builder.Build();
 app.UseExceptionHandler();

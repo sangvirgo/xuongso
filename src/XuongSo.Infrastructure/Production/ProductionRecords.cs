@@ -78,6 +78,9 @@ public sealed class OutputEntry
     public DateOnly WorkDate { get; set; }
     public DateTimeOffset RecordedAt { get; set; }
     public OutputStatus Status { get; set; }
+    public int? AdjustsEntryId { get; set; }
+    public string? Reason { get; set; }
+    public decimal? ApprovedPieceRate { get; set; }
     public required string RecordedBy { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
