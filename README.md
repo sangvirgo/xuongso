@@ -47,6 +47,10 @@ Tổ trưởng ghi sản lượng ở một tab, bảng tiến độ ở tab kh�
   </tr>
 </table>
 
+Tổ trưởng dùng được ngay trên điện thoại tại chuyền:
+
+![Tiến độ, ghi sản lượng và báo cáo trên điện thoại](docs/images/mobile.png)
+
 Ảnh từng bước do Playwright chụp nằm trong [docs/screenshots](docs/screenshots/).
 
 ## Bài toán
@@ -185,10 +189,12 @@ npx playwright install chromium
 npx playwright test
 ```
 
+Chụp lại ảnh trong README bằng `npm run screenshots` trong thư mục `web`, cần thêm `ffmpeg`.
+
 Chạy Playwright trên dữ liệu demo mới vì các kịch bản thêm bản ghi và khóa kỳ lương.
 
 </details>
 
 ## Tài liệu
 
-[Đặc tả](docs/plan.md) · [Quyết định kỹ thuật](docs/decisions.md)
+[Đặc tả](docs/plan.md) · [Quyết định kỹ thuật](docs/decisions.md) · [Hướng dẫn cho agent](AGENTS.md)
