@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using XuongSo.Domain.Payroll;
 using XuongSo.Infrastructure.Production;
 
 namespace XuongSo.Infrastructure.Payroll;
@@ -7,7 +8,7 @@ public sealed record PayslipLine(
     int EntryId, int BundleId, string BundleQrCode, int OperationId, string OperationName, DateOnly WorkDate,
     int GoodQuantity, decimal PieceRate, int? AdjustsEntryId, string? Reason)
 {
-    public decimal Amount => GoodQuantity * PieceRate;
+    public decimal Amount => PiecePay.Calculate(GoodQuantity, PieceRate);
 }
 
 public sealed record Payslip(int PeriodId, int WorkerId, IReadOnlyList<PayslipLine> Lines)
