@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
-import { Alert, Button, Card, Form, Input, InputNumber, Progress, Select, Space, Statistic, Table, Tag } from 'antd';
-import { QRCodeSVG } from 'qrcode.react';
-import { api, json, quantity, today, type Session } from './api';
+import { Alert, Button, Card, Form, Input, InputNumber, Select, Space, Tag } from 'antd';
+import { BundleLabels, OperationTable, OrderQueue, OrderTicket } from './order-board';
+import { ApiError, api, json, today, type Session } from './api';
 import type { Bundle, BundleLookup, Defect, Order, OrderProgress, Output, RouteStep, Worker } from './types';
 import { EmptyResult, Failure, Load } from './ui';
+import { QrCamera } from './qr-camera';
 
 type OutputForm = {
   operationId: number; workerId: number; goodQuantity: number; workDate: string; defects?: Defect[];
 };
 
-export function Dashboard({ session }: { session: Session }) {
+export function Dashboard({ session, onRecord }: { session: Session; onRecord: () => void }) {
   const qc = useQueryClient();
   const token = session.accessToken;
   const [orderId, setOrderId] = useState<number>();
@@ -64,38 +65,37 @@ export function Dashboard({ session }: { session: Session }) {
     };
   }, [token, lineId, id, qc]);
 
-  const perc = progress.data?.completionPercentage ?? 0;
-  return <div className="stack">
-    <div className="section-heading"><div><h1>Tiến độ sản xuất</h1><p>Sản lượng đạt theo lệnh và công đoạn</p></div>
-      <Tag color={live ? 'green' : 'default'}>{live ? 'Đang kết nối trực tiếp' : 'Ngoại tuyến'}</Tag></div>
+  const date = today();
+  return <div className="stack production-board">
+    <header className="section-heading">
+      <div><h1>Tiến độ sản xuất</h1>
+        <p>Theo dõi lệnh may, công đoạn và hạn giao</p></div>
+      <div className="board-actions">
+        <span className={live ? 'live-status connected' : 'live-status'} role="status">
+          {live ? 'Đang kết nối trực tiếp' : 'Chưa kết nối trực tiếp'}</span>
+        {session.permissions.includes('production.write') &&
+          <Button type="primary" onClick={onRecord}>Ghi sản lượng</Button>}
+      </div>
+    </header>
     <Load pending={orders.isPending} error={orders.error} />
     {orders.data?.length === 0 && <EmptyResult label="Chưa có lệnh sản xuất" />}
     {active && <>
-      <div className="toolbar">
+      <div className="board-filter">
         <label htmlFor="order-select">Lệnh sản xuất</label>
         <Select id="order-select" value={id} onChange={setOrderId}
-          options={orders.data?.map(order => ({ value: order.id, label: `${order.code} · ${order.productName}` }))} />
-        <Tag>{active.lineName}</Tag>
+          options={orders.data?.map(order => ({ value: order.id, label: `${order.code} / ${order.productName}` }))} />
       </div>
       <Failure error={progress.error || route.error || bundles.error} />
-      <div className="stats">
-        <Card><Statistic title="Sản lượng đạt" value={progress.data?.finishedQuantity ?? 0}
-          suffix={`/ ${active.quantity}`} /></Card>
-        <Card><Statistic title="Hoàn thành" value={perc} precision={1} suffix="%" />
-          <Progress percent={Math.min(100, perc)} showInfo={false} /></Card>
-        <Card><Statistic title="Hạn giao" value={active.dueDate} />
-          {progress.data?.atRisk && <Tag color="orange">Có nguy cơ trễ</Tag>}</Card>
+      <div className="board-grid">
+        <div className="stack board-main">
+          <OrderTicket order={active} progress={progress.data} operations={route.data ?? []} today={date} />
+          <OperationTable operations={route.data ?? []} progress={progress.data} loading={route.isPending} />
+        </div>
+        <div className="stack board-side">
+          <OrderQueue orders={orders.data ?? []} selectedId={active.id} choose={setOrderId} today={date} />
+          <BundleLabels bundles={bundles.data ?? []} loading={bundles.isPending} />
+        </div>
       </div>
-      <Card title="Công đoạn"><Table rowKey="id" size="small" pagination={false} dataSource={route.data}
-        columns={[
-          { title: 'Công đoạn', render: (_, item) => `${item.sequence}. ${item.name}` },
-          { title: 'SAM', dataIndex: 'samMinutes' },
-          { title: 'Tiến độ', render: (_, item) => <Progress percent={Math.min(100,
-            Number((progress.data?.percentageByOperation[item.sequence] ?? 0).toFixed(1)))} /> },
-        ]} /></Card>
-      <Card title="Mã QR theo bó"><div className="qr-list">{bundles.data?.map(bundle =>
-        <div key={bundle.id}><QRCodeSVG value={bundle.qrCode} size={96} marginSize={2} /><strong>{bundle.qrCode}</strong>
-          <span>{quantity.format(bundle.quantity)} sản phẩm</span></div>)}</div></Card>
     </>}
   </div>;
 }
@@ -108,9 +108,10 @@ export function RecordProduction({ session }: { session: Session }) {
   const [editing, setEditing] = useState<Output | null>(null);
   const [form] = Form.useForm<OutputForm>();
   const lookup = useMutation({
-    mutationFn: () => api<BundleLookup>(`/api/production/bundles/by-qr/${encodeURIComponent(qr.trim())}`, token),
+    mutationFn: (code: string) => api<BundleLookup>(`/api/production/bundles/by-qr/${encodeURIComponent(code.trim())}`, token),
     onSuccess: () => {
       setEditing(null);
+      setEntryId(null);
       form.setFieldsValue({ operationId: undefined, workerId: undefined, goodQuantity: 0, workDate: today(), defects: [] });
     },
   });
@@ -150,11 +151,12 @@ export function RecordProduction({ session }: { session: Session }) {
   return <div className="stack">
     <div className="section-heading"><div><h1>Ghi sản lượng</h1><p>Quét mã bó hoặc nhập mã từ tem QR.</p></div></div>
     <Card className="form-card">
-      <form className="toolbar" onSubmit={(event) => { event.preventDefault(); if (qr.trim()) lookup.mutate(); }}>
+      <form className="toolbar" onSubmit={(event) => { event.preventDefault(); if (qr.trim()) lookup.mutate(qr); }}>
         <label htmlFor="bundle-qr">Mã QR bó</label>
         <Input id="bundle-qr" value={qr} onChange={(event) => setQr(event.target.value)} />
         <Button htmlType="submit" loading={lookup.isPending}>Tìm bó</Button>
       </form>
+      <QrCamera onScan={(code) => { setQr(code); lookup.mutate(code); }} />
       <Failure error={lookup.error} />
       {bundle && <div className="stack entry-form">
         <Tag color="green">Bó {bundle.number} · {bundle.quantity} sản phẩm</Tag>
@@ -186,7 +188,13 @@ export function RecordProduction({ session }: { session: Session }) {
               <Button htmlType="submit" type="primary" loading={save.isPending}>{editing ? 'Lưu chỉnh sửa' : 'Ghi sản lượng'}</Button></Space>
           </>}</Form.List>
         </Form>
-        <Failure error={save.error} />
+        {save.error instanceof ApiError && save.error.problem.detail === 'stale_version'
+          ? <Alert type="warning" showIcon message="Dòng này vừa được cập nhật"
+              description="Tải lại dòng trước khi lưu chỉnh sửa." />
+          : save.error instanceof ApiError && save.error.problem.detail === 'period_locked'
+            ? <Alert type="error" showIcon message="Kỳ lương đã khóa"
+                description="Trao đổi với quản đốc nếu cần ghi dòng điều chỉnh." />
+            : <Failure error={save.error} />}
         {save.data && <Alert type="success" showIcon message={`Đã lưu sản lượng #${save.data.id}`} />}
       </div>}
     </Card>
