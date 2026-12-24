@@ -20,7 +20,7 @@ Dòng điều chỉnh giữ liên kết với dòng gốc và dùng đơn giá g
 
 ## Hiệu suất và bảng tổng
 
-View `vw_HourlyOutput` nhóm sản lượng theo chuyền, ngày làm việc và giờ ghi theo giờ Việt Nam. Số phút chuẩn đạt bằng SAM nhân số đạt. Khi chưa có dữ liệu chấm công, mẫu số giờ là số công nhân có bản ghi trong giờ nhân 60 phút. Hiệu suất ngày chia tổng phút chuẩn đạt cho tổng phút công nhân của các giờ có dữ liệu.
+View `vw_HourlyOutput` nhóm sản lượng theo chuyền, ngày làm việc và giờ ghi theo giờ Việt Nam. Số phút chuẩn đạt bằng SAM nhân số đạt. Quản trị viên nhập số công nhân và phút làm việc thực tế cho từng chuyền, từng giờ. Tác vụ tổng hợp ghép hai nguồn vào bảng tổng. Hiệu suất ngày chia tổng phút chuẩn đạt cho tổng phút công nhân của các giờ có dữ liệu. Báo cáo hiển thị thiếu giờ làm nếu chưa nhập dữ liệu cho một giờ có sản lượng.
 
 Tác vụ nền cập nhật bảng tổng mỗi 5 phút và tính lại trạng thái lệnh. Endpoint hiệu suất chỉ đọc bảng tổng. Dapper đọc kết quả đã tổng hợp và gọi `sp_PayrollForPeriod` cho báo cáo kỳ. Việc cập nhật cùng một dữ liệu nguồn cho cùng kết quả, kể cả khi chạy lại sau lỗi.
 

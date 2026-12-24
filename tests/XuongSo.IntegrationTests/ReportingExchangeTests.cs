@@ -123,13 +123,21 @@ public sealed class ReportingExchangeTests(SqlServerFixture sql) : SqlIntegratio
         });
         await Record(Output(10));
         await Record(Output(10, Workshop.LastOperation.Id, secondWorkerId));
+        As(Http, "production.read", "catalog.manage");
+        using var staffing = await Http.PutAsJsonAsync("/api/reports/staffing", new
+        {
+            lineId = Workshop.Line.Id, workDate = Today, hour = 10, headcount = 3, workingMinutes = 40
+        });
+        await AssertStatus(staffing, HttpStatusCode.NoContent);
         await RefreshHourly();
 
-        // 10 × 6 SAM + 10 × 3 SAM = 90 earned minutes. Two workers × 60 minutes = 120.
+        // 10 × 6 SAM + 10 × 3 SAM = 90 earned minutes. Three staffed workers × 40 minutes = 120.
         var report = await ExpectJson(Http.GetAsync(EfficiencyRoute()));
         var hourly = Assert.Single(report.GetProperty("hourly").EnumerateArray());
         var daily = Assert.Single(report.GetProperty("daily").EnumerateArray());
         Assert.Equal(90m, hourly.GetProperty("earnedMinutes").GetDecimal());
+        Assert.Equal(3, hourly.GetProperty("headcount").GetInt32());
+        Assert.Equal(40, hourly.GetProperty("workingMinutes").GetInt32());
         Assert.Equal(120, hourly.GetProperty("workerMinutes").GetInt32());
         Assert.Equal(0.75m, hourly.GetProperty("efficiency").GetDecimal());
         Assert.Equal(0.75m, daily.GetProperty("efficiency").GetDecimal());
