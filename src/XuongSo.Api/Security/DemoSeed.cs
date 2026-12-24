@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using XuongSo.Infrastructure.Payroll;
 using XuongSo.Infrastructure.Production;
+using XuongSo.Infrastructure.Reporting;
 using XuongSo.Infrastructure.Security;
 
 namespace XuongSo.Api.Security;
@@ -73,6 +74,12 @@ internal static partial class DemoSeed
         {
             role = new IdentityRole(roleName);
             EnsureSuccess(await roles.CreateAsync(role));
+            db.RolePermissions.AddRange(permissions.Select(code => new RolePermission
+            {
+                RoleId = role.Id,
+                PermissionCode = code
+            }));
+            await db.SaveChangesAsync();
         }
 
         var user = await users.FindByNameAsync(username);
@@ -82,12 +89,6 @@ internal static partial class DemoSeed
             EnsureSuccess(await users.CreateAsync(user, password));
             EnsureSuccess(await users.AddToRoleAsync(user, roleName));
         }
-
-        var existing = await db.RolePermissions.Where(grant => grant.RoleId == role.Id)
-            .Select(grant => grant.PermissionCode).ToListAsync();
-        db.RolePermissions.AddRange(permissions.Except(existing)
-            .Select(code => new RolePermission { RoleId = role.Id, PermissionCode = code }));
-        await db.SaveChangesAsync();
     }
 
     private static void EnsureSuccess(IdentityResult result)
@@ -156,6 +157,11 @@ internal static partial class DemoSeed
             for (var day = 0; day < 10; day++)
             {
                 var date = today.AddDays(day - 9);
+                db.Add(new LineStaffing
+                {
+                    LineId = order.LineId, Hour = date.ToDateTime(new TimeOnly(9, 0)),
+                    Headcount = active.Length, WorkingMinutes = day % 3 == 0 ? 45 : 60
+                });
                 foreach (var operation in operations.Where(step => step.ProductId == order.ProductId))
                 {
                     var output = new OutputEntry

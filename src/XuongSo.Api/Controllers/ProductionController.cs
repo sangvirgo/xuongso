@@ -1,7 +1,6 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using XuongSo.Api.Production;
 using XuongSo.Domain.Production;
@@ -16,10 +15,9 @@ public sealed class ProductionController(
     ProductionDbContext db,
     OutputWriter writer,
     IValidator<RecordOutput> inputValidator,
-    IHubContext<ProductionHub, IProductionClient> hub,
+    OutputNotifications notifications,
     TimeProvider clock,
-    IConfiguration configuration,
-    ILogger<ProductionController> logger) : ControllerBase
+    IConfiguration configuration) : ControllerBase
 {
     [HttpGet("bundles/by-qr/{qrCode}")]
     [Authorize(Policy = ProductionAccess.Read)]
@@ -141,15 +139,7 @@ public sealed class ProductionController(
             return Problem(statusCode: statusCode, title: "Output could not be saved.", detail: result.Error);
         }
 
-        try
-        {
-            await hub.Clients.Group(ProductionHub.GroupName(lineId))
-                .OutputChanged(new OutputChangedEvent(lineId, entry.BundleId, entry.Id));
-        }
-        catch (Exception exception)
-        {
-            logger.LogWarning(exception, "Could not broadcast committed output {EntryId}", entry.Id);
-        }
+        await notifications.BroadcastAsync(lineId, entry.BundleId, entry.Id);
 
         var body = ToResponse(entry, result.Defects ?? []);
         return edit is null ? CreatedAtAction(nameof(GetOutput), new { entryId = entry.Id }, body) : Ok(body);

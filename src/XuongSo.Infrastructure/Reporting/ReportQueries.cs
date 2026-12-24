@@ -27,18 +27,17 @@ public sealed record PayrollReport(
 }
 
 public sealed record HourlyEfficiency(
-    int LineId, DateTime Hour, long GoodQuantity, decimal EarnedMinutes, int Headcount)
+    int LineId, DateTime Hour, long GoodQuantity, decimal EarnedMinutes, int Headcount, int? WorkingMinutes)
 {
-    public int WorkingMinutes => 60;
-    public long WorkerMinutes => (long)Headcount * WorkingMinutes;
-    public decimal Efficiency => LineEfficiency.Calculate(EarnedMinutes, WorkerMinutes);
+    public long? WorkerMinutes => (long)Headcount * WorkingMinutes;
+    public decimal? Efficiency => WorkerMinutes is long value ? LineEfficiency.Calculate(EarnedMinutes, value) : null;
 }
 
 public sealed record DailyEfficiency(
     int LineId, DateOnly Date, long GoodQuantity, decimal EarnedMinutes, int Headcount,
-    int WorkingMinutes, long WorkerMinutes)
+    int? WorkingMinutes, long? WorkerMinutes)
 {
-    public decimal Efficiency => LineEfficiency.Calculate(EarnedMinutes, WorkerMinutes);
+    public decimal? Efficiency => WorkerMinutes is long value ? LineEfficiency.Calculate(EarnedMinutes, value) : null;
 }
 
 public sealed record EfficiencyReport(IReadOnlyList<HourlyEfficiency> Hourly, IReadOnlyList<DailyEfficiency> Daily);
@@ -92,7 +91,7 @@ public sealed class ReportQueries(ProductionDbContext db)
         DateOnly from, DateOnly to, int? lineId, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT LineId, Hour, GoodQuantity, EarnedMinutes, Headcount
+            SELECT LineId, Hour, GoodQuantity, EarnedMinutes, Headcount, WorkingMinutes
             FROM dbo.HourlyOutput
             WHERE Hour >= @From AND Hour < @To AND (@LineId IS NULL OR LineId = @LineId)
             ORDER BY Hour, LineId;
@@ -105,10 +104,14 @@ public sealed class ReportQueries(ProductionDbContext db)
             new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
 
         var days = hours.GroupBy(hour => new { hour.LineId, Date = DateOnly.FromDateTime(hour.Hour) })
-            .Select(group => new DailyEfficiency(group.Key.LineId, group.Key.Date, group.Sum(x => x.GoodQuantity),
-                group.Sum(x => x.EarnedMinutes), group.Max(x => x.Headcount),
-                group.Sum(x => x.WorkingMinutes), group.Sum(x => x.WorkerMinutes)))
-            .ToArray();
+            .Select(group =>
+            {
+                var complete = group.All(hour => hour.WorkingMinutes.HasValue);
+                return new DailyEfficiency(group.Key.LineId, group.Key.Date, group.Sum(x => x.GoodQuantity),
+                    group.Sum(x => x.EarnedMinutes), group.Max(x => x.Headcount),
+                    complete ? group.Sum(x => x.WorkingMinutes) : null,
+                    complete ? group.Sum(x => x.WorkerMinutes) : null);
+            }).ToArray();
         return new EfficiencyReport(hours.AsList(), days);
     }
 }

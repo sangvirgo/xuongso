@@ -20,24 +20,32 @@ public sealed class ReportingRefresh(ProductionDbContext db, TimeProvider clock,
             IF @lockResult < 0
                 THROW 50010, 'Hourly output refresh could not acquire its lock.', 1;
 
-            SELECT LineId, Hour, GoodQuantity, EarnedMinutes, Headcount
+            SELECT COALESCE(production.LineId, staffing.LineId) AS LineId,
+                   COALESCE(production.Hour, staffing.Hour) AS Hour,
+                   COALESCE(production.GoodQuantity, 0) AS GoodQuantity,
+                   COALESCE(production.EarnedMinutes, 0) AS EarnedMinutes,
+                   COALESCE(staffing.Headcount, 0) AS Headcount,
+                   staffing.WorkingMinutes
             INTO #HourlySnapshot
-            FROM dbo.vw_HourlyOutput;
+            FROM dbo.vw_HourlyOutput AS production
+            FULL JOIN dbo.LineStaffing AS staffing ON staffing.LineId = production.LineId AND staffing.Hour = production.Hour;
             CREATE UNIQUE CLUSTERED INDEX IX_HourlySnapshot ON #HourlySnapshot(LineId, Hour);
 
             UPDATE currentTotal
             SET GoodQuantity = snapshot.GoodQuantity,
                 EarnedMinutes = snapshot.EarnedMinutes,
-                Headcount = snapshot.Headcount
+                Headcount = snapshot.Headcount,
+                WorkingMinutes = snapshot.WorkingMinutes
             FROM dbo.HourlyOutput AS currentTotal
             INNER JOIN #HourlySnapshot AS snapshot ON snapshot.LineId = currentTotal.LineId
                 AND snapshot.Hour = currentTotal.Hour
             WHERE currentTotal.GoodQuantity <> snapshot.GoodQuantity
                OR currentTotal.EarnedMinutes <> snapshot.EarnedMinutes
-               OR currentTotal.Headcount <> snapshot.Headcount;
+               OR currentTotal.Headcount <> snapshot.Headcount
+               OR currentTotal.WorkingMinutes IS DISTINCT FROM snapshot.WorkingMinutes;
 
-            INSERT dbo.HourlyOutput (LineId, Hour, GoodQuantity, EarnedMinutes, Headcount)
-            SELECT snapshot.LineId, snapshot.Hour, snapshot.GoodQuantity, snapshot.EarnedMinutes, snapshot.Headcount
+            INSERT dbo.HourlyOutput (LineId, Hour, GoodQuantity, EarnedMinutes, Headcount, WorkingMinutes)
+            SELECT snapshot.LineId, snapshot.Hour, snapshot.GoodQuantity, snapshot.EarnedMinutes, snapshot.Headcount, snapshot.WorkingMinutes
             FROM #HourlySnapshot AS snapshot
             WHERE NOT EXISTS (
                 SELECT 1 FROM dbo.HourlyOutput AS currentTotal

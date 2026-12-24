@@ -56,8 +56,19 @@ test('operator output refreshes another tab and can no longer be edited after pa
   await page.getByLabel('Số đạt').fill('1');
   await page.getByRole('button', { name: 'Ghi sản lượng', exact: true }).click();
   await expect(page.getByText(/Đã lưu sản lượng #\d+/)).toBeVisible();
-  await expect(bar).toHaveAttribute('aria-valuenow', String(previous + 1));
+  await expect(bar).toHaveAttribute('aria-valuenow', String(previous + 1), { timeout: 2000 });
   await capture(watch, '02-live-production');
+
+  const supervisor = await browser.newPage();
+  try {
+    await login(supervisor, 'quandoc');
+    await openPage(supervisor, 'Lương khoán');
+    await choose(supervisor, 'Chuyền', 'Chuyền 1');
+    await supervisor.getByRole('button', { name: 'Duyệt sản lượng', exact: true }).click();
+    await expect(supervisor.getByText(/Đã duyệt [1-9]\d* dòng/)).toBeVisible();
+  } finally {
+    await supervisor.close();
+  }
 
   const payroll = await browser.newPage();
   try {

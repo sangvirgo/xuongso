@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Form, Input, Select, Table } from 'antd';
-import { ApiError, api, download, quantity, today, type Session } from './api';
+import { Alert, Button, Card, Form, Input, InputNumber, Select, Table } from 'antd';
+import { ApiError, api, download, json, quantity, today, type Session } from './api';
 import type { Line, Order } from './types';
 import { Failure } from './ui';
 
 type ImportKind = 'catalog' | 'workers' | 'bom';
 type ImportError = { row: number; worksheet: string; message: string };
 type Metrics = { lineId: number; hour?: string; date?: string; goodQuantity: number; earnedMinutes: number;
-  headcount: number; workingMinutes: number; efficiency: number };
+  headcount: number; workingMinutes: number | null; efficiency: number | null };
 type DefectMetric = { operationId?: number; workerId?: number; operationName?: string; workerName?: string;
   defectCode: string; quantity: number; cumulativePercent: number };
 
@@ -62,11 +62,15 @@ export function Reports({ session }: { session: Session }) {
       `/api/quality/pareto?fromDate=${filters.from}&toDate=${filters.to}${line}${order}`, token),
   });
   const lines = useQuery({ queryKey: ['lines'], queryFn: () => api<Line[]>('/api/production/lines', token) });
+  const staffing = useMutation({
+    mutationFn: (input: { lineId: number; workDate: string; hour: number; headcount: number; workingMinutes: number }) =>
+      api<void>('/api/reports/staffing', token, json('PUT', input)),
+  });
   const excel = useMutation({ mutationFn: () => download(
     `/api/reports/daily.xlsx?date=${filters.to}${line}`, `san-luong-${filters.to}.xlsx`, token) });
   return <div className="stack">
     <div className="section-heading"><div><h1>Báo cáo sản xuất</h1><p>Hiệu suất theo giờ và lỗi theo công đoạn, công nhân.</p></div></div>
-    <Failure error={efficiency.error || pareto.error || lines.error || orders.error || excel.error} />
+    <Failure error={efficiency.error || pareto.error || lines.error || orders.error || excel.error || staffing.error} />
     <Card><Form layout="inline" initialValues={filters} className="period-form" onFinish={setFilters}>
       <Form.Item label="Từ ngày" name="from" rules={[{ required: true }]}><Input type="date" /></Form.Item>
       <Form.Item label="Đến ngày" name="to" rules={[{ required: true }]}><Input type="date" /></Form.Item>
@@ -80,6 +84,20 @@ export function Reports({ session }: { session: Session }) {
       <Button htmlType="submit" type="primary">Áp dụng</Button>
       <Button loading={excel.isPending} onClick={() => excel.mutate()}>Xuất Excel ngày {filters.to}</Button>
     </Form></Card>
+    {session.permissions.includes('catalog.manage') && <Card title="Giờ làm việc theo chuyền">
+      <Form layout="inline" className="period-form" initialValues={{ workDate: today(), hour: 9, workingMinutes: 60 }}
+        onFinish={(values) => staffing.mutate(values)}>
+        <Form.Item label="Chuyền" name="lineId" rules={[{ required: true }]}>
+          <Select options={lines.data?.map(item => ({ value: item.id, label: item.name }))} />
+        </Form.Item>
+        <Form.Item label="Ngày làm" name="workDate" rules={[{ required: true }]}><Input type="date" /></Form.Item>
+        <Form.Item label="Giờ bắt đầu" name="hour" rules={[{ required: true }]}><InputNumber min={0} max={23} precision={0} /></Form.Item>
+        <Form.Item label="Số người" name="headcount" rules={[{ required: true }]}><InputNumber min={0} precision={0} /></Form.Item>
+        <Form.Item label="Phút làm việc" name="workingMinutes" rules={[{ required: true }]}><InputNumber min={0} max={60} precision={0} /></Form.Item>
+        <Button htmlType="submit" loading={staffing.isPending}>Lưu giờ làm</Button>
+      </Form>
+      {staffing.isSuccess && <Alert type="success" message="Đã lưu giờ làm. Báo cáo cập nhật trong lần tổng hợp tiếp theo." />}
+    </Card>}
     {([['Hiệu suất theo ngày', efficiency.data?.daily], ['Hiệu suất theo giờ', efficiency.data?.hourly]] as const)
       .map(([title, rows]) => <Card key={title} title={title}>
         <Table rowKey={(row) => `${row.lineId}/${row.hour ?? row.date}`} size="small" loading={efficiency.isPending}
@@ -87,8 +105,9 @@ export function Reports({ session }: { session: Session }) {
             { title: 'Thời gian', render: (_, item) => item.hour ?? item.date },
             { title: 'Chuyền', render: (_, item) => lines.data?.find(line => line.id === item.lineId)?.name ?? item.lineId },
             { title: 'Số đạt', dataIndex: 'goodQuantity' }, { title: 'Phút chuẩn đạt', dataIndex: 'earnedMinutes' },
-            { title: 'Người', dataIndex: 'headcount' },
-            { title: 'Hiệu suất', render: (_, item) => `${quantity.format(item.efficiency * 100)}%` },
+            { title: 'Người', render: (_, item) => item.workingMinutes == null ? '—' : item.headcount },
+            { title: 'Phút làm việc', render: (_, item) => item.workingMinutes ?? '—' },
+            { title: 'Hiệu suất', render: (_, item) => item.efficiency == null ? 'Thiếu giờ làm' : `${quantity.format(item.efficiency * 100)}%` },
           ]} />
       </Card>)}
     {session.permissions.includes('quality.read') &&

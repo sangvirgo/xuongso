@@ -47,13 +47,19 @@ public sealed class PayrollTests(SqlServerFixture sql) : SqlIntegrationTest(sql)
     {
         var periodId = await CreatePeriod(Today, Today);
         var entry = await Record(Output(3));
-        using var locked = await Http.PutAsync($"/api/payroll/periods/{periodId}/lock", null);
+        var lockRoute = $"/api/payroll/periods/{periodId}/lock";
+        var refused = await ExpectJson(Http.PutAsync(lockRoute, null), HttpStatusCode.Conflict);
+        Assert.Equal("unapproved_output", refused.GetProperty("detail").GetString());
+        await ApproveDay(Today);
+        var outputRoute = $"/api/production/output/{entry.GetProperty("id").GetInt32()}";
+        var approved = await ExpectJson(Http.GetAsync(outputRoute));
+        using var locked = await Http.PutAsync(lockRoute, null);
         await AssertStatus(locked, HttpStatusCode.NoContent);
 
-        var error = await ExpectJson(Http.PutAsJsonAsync($"/api/production/output/{entry.GetProperty("id").GetInt32()}", new
+        var error = await ExpectJson(Http.PutAsJsonAsync(outputRoute, new
         {
             output = Output(1),
-            rowVersion = entry.GetProperty("rowVersion").GetString()
+            rowVersion = approved.GetProperty("rowVersion").GetString()
         }), HttpStatusCode.Conflict);
 
         Assert.Equal("period_locked", error.GetProperty("detail").GetString());
