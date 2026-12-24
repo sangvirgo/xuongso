@@ -16,9 +16,28 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/XuongSo.Api -- --url
 
 Xem [đặc tả và tiêu chí nghiệm thu](docs/plan.md).
 
-## Tiến độ
+## API sản xuất
 
-- Phase 1 thiết lập solution .NET 10, API controllers, ProblemDetails và OpenAPI.
-- Phase 2 thêm quy tắc Domain và unit test cho P1–P2. Phần này tính tiến độ theo công đoạn cuối, dự báo trễ theo ba ngày lịch gồm hôm nay, giới hạn sản lượng từng bó và kiểm tra thứ tự công đoạn khi ghi hoặc sửa.
+Cấu hình SQL Server bằng `ConnectionStrings__Production`. Dùng EF CLI 10 để áp dụng migration:
 
-API sản xuất, lưu SQL Server, RowVersion, SignalR và test tích hợp P1–P2 sẽ được nối ở bước tiếp theo. Các mục P3–P8 nằm trong đặc tả.
+```sh
+dotnet ef database update --project src/XuongSo.Infrastructure --startup-project src/XuongSo.Api
+```
+
+Các endpoint sản xuất dùng JWT từ issuer cấu hình qua `Authentication__Authority` và
+`Authentication__Audience`. Token cần `sub`, permission `production.read` hoặc
+`production.write` và phạm vi `line_id` hoặc `production_scope=all`.
+
+| Phương thức | Đường dẫn |
+| --- | --- |
+| GET | `/api/production/bundles/by-qr/{qrCode}` |
+| GET | `/api/production/orders/{id}/progress` |
+| GET | `/api/production/output/{entryId}` |
+| POST | `/api/production/output` |
+| PUT | `/api/production/output/{entryId}` |
+| SignalR | `/hubs/production` |
+
+Khi sửa sản lượng, gửi `output` và `rowVersion` (Base64) từ lần ghi trước. Dashboard gọi
+`SubscribeToLine(lineId)` và nghe sự kiện `OutputChanged` để tải lại tiến độ.
+
+Identity, dữ liệu demo, test tích hợp và các phần P3–P8 đang chờ triển khai.

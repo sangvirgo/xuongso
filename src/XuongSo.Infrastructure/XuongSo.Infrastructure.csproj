@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
     <ProjectReference Include="../XuongSo.Domain/XuongSo.Domain.csproj" />
   </ItemGroup>
 </Project>
