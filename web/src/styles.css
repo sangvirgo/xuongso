@@ -42,7 +42,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .topbar-title strong, .account strong { color: var(--ink); font-weight: 600; }
 .account strong { max-inline-size: 18ch; overflow: hidden; text-overflow: ellipsis; }
 .content { width: min(100%, 1472px); margin: 0 auto; padding: 32px clamp(16px, 3vw, 40px) 56px; }
-.stack { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; min-width: 0; }
 .section-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .section-heading h1, .login h1 { margin: 0 0 8px; font: 600 clamp(28px, 3vw, 40px)/1.12 var(--display); letter-spacing: -.025em; }
 .section-heading p { margin: 0; color: var(--secondary); }
@@ -123,8 +123,11 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .form-card .ant-input-number { width: 144px; }
 .entry-form { margin-top: 20px; }
 .entry-form > .ant-tag { justify-self: start; }
+.defect-row { align-items: flex-end; }
+.defect-row > .ant-btn { margin-block-end: 24px; }
 .result { margin-top: 12px; }
-.period-form { row-gap: 12px; margin-bottom: 16px; }
+.period-form { gap: 12px 0; margin-bottom: 16px; }
+.period-form > .ant-btn { margin-inline-end: 12px; }
 .period-form .ant-select { min-width: 144px; }
 .loading { display: grid; justify-content: center; padding: 24px; }
 
@@ -143,6 +146,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 
 @media (max-width: 1050px) {
   .shell { grid-template-columns: 176px minmax(0, 1fr); }
+  .sidebar { padding-inline: 8px; }
+  .sidebar .brand { padding-inline-start: 8px; }
+  .sidebar .ant-menu-item { padding-inline: 12px !important; }
   .board-grid { grid-template-columns: minmax(0, 1fr); }
   .board-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

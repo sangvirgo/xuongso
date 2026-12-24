@@ -1,12 +1,8 @@
 import { CalendarOutlined, CheckOutlined } from '@ant-design/icons';
 import { Button, Empty, Table } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
-import { quantity } from './api';
+import { dateLabel, quantity } from './api';
 import type { Bundle, Order, OrderProgress, RouteStep } from './types';
-
-function dateLabel(day: string) {
-  return day.split('-').reverse().join('/');
-}
 
 function remaining(order: Order, today: string) {
   const asUtc = (date: string) => Date.parse(date + 'T00:00:00Z');
@@ -99,9 +95,9 @@ export function OperationTable({ operations, progress, loading }: {
     <header><h2 id="route-title">Công đoạn</h2><span>{operations.length} bước</span></header>
     <Table<RouteStep> size="small" rowKey="id" pagination={false} loading={loading} dataSource={operations}
       columns={[
-        { title: 'Thứ tự', dataIndex: 'sequence', width: 72, align: 'center' },
+        { title: 'Thứ tự', dataIndex: 'sequence', width: 64, align: 'center' },
         { title: 'Công đoạn', render: (_, step) => <span aria-label={`${step.sequence}. ${step.name}`}>{step.name}</span> },
-        { title: 'SAM', render: (_, step) => quantity.format(step.samMinutes), align: 'right', width: 70 },
+        { title: 'SAM', render: (_, step) => quantity.format(step.samMinutes), align: 'right', width: 56 },
         { title: 'Tiến độ', width: '35%', render: (_, step) => {
           const percent = progress?.percentageByOperation[step.sequence] ?? 0;
           const bar = Math.max(0, Math.min(100, Number(percent.toFixed(1))));
@@ -113,7 +109,7 @@ export function OperationTable({ operations, progress, loading }: {
         } },
       ]}
       locale={{ emptyText: 'Chưa có công đoạn' }}
-      scroll={{ x: 430 }}
+      scroll={{ x: 340 }}
     />
   </section>;
 }

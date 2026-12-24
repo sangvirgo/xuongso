@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Card, Form, Input, InputNumber, Popconfirm, Select, Space, Table, Tag } from 'antd';
-import { ApiError, api, download, json, money, today, type Session } from './api';
+import { ApiError, api, dateLabel, download, json, money, today, type Session } from './api';
 import type { Line, Payslip, Period } from './types';
 import { Failure } from './ui';
 
@@ -74,7 +74,7 @@ export function Payroll({ session }: { session: Session }) {
       </Form>}
       <Table rowKey="id" pagination={false} loading={periods.isPending} dataSource={periods.data} scroll={{ x: 480 }}
         columns={[
-          { title: 'Kỳ', render: (_, row) => `${row.fromDate} – ${row.toDate}` },
+          { title: 'Kỳ', render: (_, row) => `${dateLabel(row.fromDate)} – ${dateLabel(row.toDate)}` },
           { title: 'Trạng thái', render: (_, row) => <Tag color={row.lockedAt ? 'default' : 'green'}>{row.lockedAt ? 'Đã khóa' : 'Đang mở'}</Tag> },
           { title: 'Thao tác', render: (_, row) => <Space wrap>
             {canManage && !row.lockedAt && <Popconfirm title="Khóa kỳ và giữ nguyên dữ liệu của kỳ này?"
@@ -87,7 +87,7 @@ export function Payroll({ session }: { session: Session }) {
     {canRead && <Card title="Phiếu lương theo công nhân">
       <Form layout="inline" className="period-form" onFinish={setSelection}>
         <Form.Item label="Kỳ lương" name="periodId" rules={[{ required: true }]}><Select
-          options={periods.data?.map(period => ({ value: period.id, label: `${period.fromDate} – ${period.toDate}` }))} /></Form.Item>
+          options={periods.data?.map(period => ({ value: period.id, label: `${dateLabel(period.fromDate)} – ${dateLabel(period.toDate)}` }))} /></Form.Item>
         <Form.Item label="Mã công nhân (ID)" name="workerId" rules={[{ required: true }]}><InputNumber min={1} /></Form.Item>
         <Button htmlType="submit" type="primary">Xem phiếu lương</Button>
       </Form>
@@ -97,9 +97,9 @@ export function Payroll({ session }: { session: Session }) {
             path: `/api/reports/payroll/${selection!.periodId}/workers/${selection!.workerId}/payslip.pdf`,
             filename: `phieu-luong-${selection!.workerId}.pdf`,
           })}>Tải PDF</Button></div>
-        <Table rowKey="entryId" size="small" scroll={{ x: 550 }} dataSource={payslip.data.lines} columns={[
+        <Table rowKey="entryId" size="small" scroll={{ x: 550 }} pagination={{ hideOnSinglePage: true }} dataSource={payslip.data.lines} columns={[
           { title: 'Mã bó', dataIndex: 'bundleQrCode' }, { title: 'Công đoạn', dataIndex: 'operationName' },
-          { title: 'Ngày', dataIndex: 'workDate' }, { title: 'Số đạt', dataIndex: 'goodQuantity' },
+          { title: 'Ngày', render: (_, row) => dateLabel(row.workDate) }, { title: 'Số đạt', dataIndex: 'goodQuantity' },
           { title: 'Thành tiền', render: (_, row) => money.format(row.amount) },
         ]} />
       </div>}

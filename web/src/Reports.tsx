@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Form, Input, InputNumber, Select, Table } from 'antd';
-import { ApiError, api, download, json, quantity, today, type Session } from './api';
+import { ApiError, api, dateLabel, download, hourLabel, json, quantity, today, type Session } from './api';
 import type { Line, Order } from './types';
 import { Failure } from './ui';
 
@@ -82,7 +82,7 @@ export function Reports({ session }: { session: Session }) {
         }))} />
       </Form.Item>}
       <Button htmlType="submit" type="primary">Áp dụng</Button>
-      <Button loading={excel.isPending} onClick={() => excel.mutate()}>Xuất Excel ngày {filters.to}</Button>
+      <Button loading={excel.isPending} onClick={() => excel.mutate()}>Xuất Excel ngày {dateLabel(filters.to)}</Button>
     </Form></Card>
     {session.permissions.includes('catalog.manage') && <Card title="Giờ làm việc theo chuyền">
       <Form layout="inline" className="period-form" initialValues={{ workDate: today(), hour: 9, workingMinutes: 60 }}
@@ -101,8 +101,8 @@ export function Reports({ session }: { session: Session }) {
     {([['Hiệu suất theo ngày', efficiency.data?.daily], ['Hiệu suất theo giờ', efficiency.data?.hourly]] as const)
       .map(([title, rows]) => <Card key={title} title={title}>
         <Table rowKey={(row) => `${row.lineId}/${row.hour ?? row.date}`} size="small" loading={efficiency.isPending}
-          scroll={{ x: 580 }} dataSource={rows} columns={[
-            { title: 'Thời gian', render: (_, item) => item.hour ?? item.date },
+          scroll={{ x: 640 }} pagination={{ hideOnSinglePage: true }} dataSource={rows} columns={[
+            { title: 'Thời gian', render: (_, item) => item.hour ? hourLabel(item.hour) : dateLabel(item.date!) },
             { title: 'Chuyền', render: (_, item) => lines.data?.find(line => line.id === item.lineId)?.name ?? item.lineId },
             { title: 'Số đạt', dataIndex: 'goodQuantity' }, { title: 'Phút chuẩn đạt', dataIndex: 'earnedMinutes' },
             { title: 'Người', render: (_, item) => item.workingMinutes == null ? '—' : item.headcount },
@@ -114,7 +114,7 @@ export function Reports({ session }: { session: Session }) {
       ([['Lỗi theo công đoạn', pareto.data?.byOperation], ['Lỗi theo công nhân', pareto.data?.byWorker]] as const)
         .map(([title, rows]) => <Card key={title} title={title}>
           <Table rowKey={(row) => `${row.operationId ?? row.workerId}/${row.defectCode}`} size="small"
-            loading={pareto.isPending} dataSource={rows} columns={[
+            loading={pareto.isPending} scroll={{ x: 360 }} pagination={{ hideOnSinglePage: true }} dataSource={rows} columns={[
               { title: 'Nhóm', render: (_, item) => item.operationName ?? item.workerName },
               { title: 'Mã lỗi', dataIndex: 'defectCode' }, { title: 'Số lỗi', dataIndex: 'quantity' },
               { title: 'Tích lũy', render: (_, item) => `${quantity.format(item.cumulativePercent)}%` },

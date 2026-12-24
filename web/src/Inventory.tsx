@@ -43,7 +43,7 @@ export function Inventory({ session }: { session: Session }) {
       {issue.data && <Alert className="result" type={issue.data.status === 'Pending' ? 'warning' : 'success'}
         message={`Phiếu #${issue.data.id} · ${statusText[issue.data.status] ?? issue.data.status}`} />}
     </Card>}
-    <Card title="Phiếu xuất kho"><Table rowKey="id" loading={issues.isPending} dataSource={issues.data} scroll={{ x: 540 }}
+    <Card title="Phiếu xuất kho"><Table rowKey="id" loading={issues.isPending} dataSource={issues.data} scroll={{ x: 640 }} pagination={{ hideOnSinglePage: true }}
       columns={[
         { title: 'Phiếu', render: (_, row) => `#${row.id}` },
         { title: 'Lệnh', render: (_, row) => orders.data?.find(order => order.id === row.workOrderId)?.code ?? row.workOrderId },

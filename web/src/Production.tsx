@@ -179,7 +179,7 @@ export function RecordProduction({ session }: { session: Session }) {
           <Form.Item label="Ngày sản xuất" name="workDate" rules={[{ required: true }]}><Input type="date" disabled={Boolean(editing)} /></Form.Item>
           <Form.Item label="Số đạt" name="goodQuantity" rules={[{ required: true }]}><InputNumber min={0} precision={0} /></Form.Item>
           <Form.List name="defects">{(fields, { add, remove }) => <>
-            {fields.map(({ key, name }) => <div className="toolbar" key={key}>
+            {fields.map(({ key, name }) => <div className="toolbar defect-row" key={key}>
               <Form.Item label="Mã lỗi" name={[name, 'defectCode']} rules={[{ required: true }]}><Input maxLength={60} /></Form.Item>
               <Form.Item label="Số lỗi" name={[name, 'quantity']} rules={[{ required: true }]}><InputNumber min={1} precision={0} /></Form.Item>
               <Button onClick={() => remove(name)}>Bỏ mã lỗi</Button>

@@ -7,6 +7,7 @@ import {
   AppstoreOutlined, BarChartOutlined, ContainerOutlined, LogoutOutlined,
   PlusSquareOutlined, TeamOutlined, UploadOutlined,
 } from '@ant-design/icons';
+import viVN from 'antd/locale/vi_VN';
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query';
 import { api, json, type Session } from './api';
 import { Dashboard, RecordProduction } from './Production';
@@ -113,7 +114,7 @@ function Root() {
     else sessionStorage.removeItem(sessionKey);
     setSession(value);
   }
-  return <ConfigProvider virtual={false} theme={{
+  return <ConfigProvider locale={viVN} virtual={false} theme={{
     algorithm: theme.defaultAlgorithm,
     token: {
       colorPrimary: '#344d7f', colorInfo: '#344d7f', colorText: '#262b32', colorTextSecondary: '#555b67',
