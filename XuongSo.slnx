@@ -4,4 +4,7 @@
     <Project Path="src/XuongSo.Domain/XuongSo.Domain.csproj" />
     <Project Path="src/XuongSo.Infrastructure/XuongSo.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/XuongSo.UnitTests/XuongSo.UnitTests.csproj" />
+  </Folder>
 </Solution>
