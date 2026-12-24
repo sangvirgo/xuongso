@@ -10,10 +10,20 @@ API gửi sự kiện SignalR sau khi transaction commit. Client nhận ID dòng
 
 Sản lượng đạt ở công đoạn cuối quyết định tiến độ đơn hàng. Tốc độ dự báo dùng ba ngày lịch, gồm ngày hiện tại. Ngày hiện tại mặc định tính theo múi giờ Việt Nam.
 
-API đọc và API ghi có permission riêng. Token cũng phải chỉ định phạm vi toàn xưởng hoặc một chuyền cụ thể. Truy vấn API và nhóm SignalR cùng áp dụng phạm vi này. Ở bước này, API nhận JWT từ issuer được cấu hình. Identity và quy trình cấp JWT nội bộ nằm trong phần triển khai tiếp theo.
+API đọc và API ghi có permission riêng. Token cũng phải chỉ định phạm vi toàn xưởng hoặc một chuyền cụ thể. Truy vấn API và nhóm SignalR cùng áp dụng phạm vi này. Identity xác thực tài khoản. API đưa các permission của nhóm quyền vào JWT có thời hạn và áp dụng policy ở từng endpoint. Tổ trưởng nhận claim chuyền từ tài khoản.
 
 ## Lương khoán
 
 Duyệt sản lượng theo ngày và chuyền. Tại thời điểm duyệt, hệ thống lưu đơn giá để thay đổi danh mục sau này không làm thay đổi số tiền của kỳ cũ. Phiếu lương lấy các dòng đã duyệt và chỉ rõ bó, công đoạn cùng số tiền từng dòng.
 
 Dòng điều chỉnh giữ liên kết với dòng gốc và dùng đơn giá gốc nếu đã chốt. Khoản điều chỉnh chỉ được ghi vào ngày thuộc kỳ đang mở và cần lý do. Kỳ khóa giữ nguyên các dòng gốc để có thể đối chiếu.
+
+## Hiệu suất và bảng tổng
+
+View `vw_HourlyOutput` nhóm sản lượng theo chuyền, ngày làm việc và giờ ghi theo giờ Việt Nam. Số phút chuẩn đạt bằng SAM nhân số đạt. Khi chưa có dữ liệu chấm công, mẫu số giờ là số công nhân có bản ghi trong giờ nhân 60 phút. Hiệu suất ngày chia tổng phút chuẩn đạt cho tổng phút công nhân của các giờ có dữ liệu.
+
+Tác vụ nền cập nhật bảng tổng mỗi 5 phút và tính lại trạng thái lệnh. Endpoint hiệu suất chỉ đọc bảng tổng. Dapper đọc kết quả đã tổng hợp và gọi `sp_PayrollForPeriod` cho báo cáo kỳ. Việc cập nhật cùng một dữ liệu nguồn cho cùng kết quả, kể cả khi chạy lại sau lỗi.
+
+## Xuất kho và nhật ký
+
+Các lần xuất cùng vật tư dùng chung khóa trên dòng vật tư để không đọc tồn hoặc tổng xuất đã cũ. Cập nhật tồn và phê duyệt phiếu được ghi trong cùng transaction. Interceptor lưu ảnh chụp trước/sau của dữ liệu nghiệp vụ trong transaction đó. Các trường xác thực như mật khẩu băm và token Identity nằm ngoài nhật ký nghiệp vụ.

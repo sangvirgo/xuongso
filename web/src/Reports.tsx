@@ -1,0 +1,97 @@
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Alert, Button, Card, Form, Input, Select, Table } from 'antd';
+import { ApiError, api, download, quantity, today, type Session } from './api';
+import type { Line } from './types';
+import { Failure } from './ui';
+
+type ImportKind = 'catalog' | 'workers' | 'bom';
+type ImportError = { row: number; worksheet: string; message: string };
+type Metrics = { lineId: number; hour?: string; date?: string; goodQuantity: number; earnedMinutes: number;
+  headcount: number; workingMinutes: number; efficiency: number };
+type DefectMetric = { operationId?: number; workerId?: number; operationName?: string; workerName?: string;
+  defectCode: string; quantity: number; cumulativePercent: number };
+
+export function ExcelImport({ session }: { session: Session }) {
+  const [kind, setKind] = useState<ImportKind>('catalog');
+  const [file, setFile] = useState<File>();
+  const upload = useMutation({
+    mutationFn: () => {
+      const data = new FormData();
+      if (file) data.append('file', file);
+      return api<{ importedRows: number }>(`/api/import/${kind}`, session.accessToken, { method: 'POST', body: data });
+    },
+  });
+  const errors = upload.error instanceof ApiError && Array.isArray(upload.error.problem.errors)
+    ? upload.error.problem.errors as ImportError[] : [];
+  return <div className="stack">
+    <div className="section-heading"><div><h1>Nhập Excel</h1><p>Nhập mã hàng và công đoạn, công nhân hoặc định mức.</p></div></div>
+    <Card className="form-card">
+      <Form layout="vertical" onFinish={() => upload.mutate()}>
+        <Form.Item label="Loại danh mục"><Select value={kind} onChange={setKind} options={[
+          { value: 'catalog', label: 'Mã hàng và công đoạn' }, { value: 'workers', label: 'Công nhân' }, { value: 'bom', label: 'Định mức' },
+        ]} /></Form.Item>
+        <Form.Item label="Tệp Excel" htmlFor="excel-file"><input id="excel-file" type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          onChange={(event) => setFile(event.currentTarget.files?.[0])} /></Form.Item>
+        <Button type="primary" htmlType="submit" disabled={!file} loading={upload.isPending}>Nhập Excel</Button>
+      </Form>
+      {upload.data && <Alert className="result" type="success" message={`Đã nhập ${upload.data.importedRows} dòng`} />}
+      {upload.error && <div className="result"><Failure error={upload.error} />
+        {errors.length > 0 && <ul>{errors.map((error, index) =>
+          <li key={index}>{error.worksheet}, dòng {error.row}. {error.message}</li>)}</ul>}</div>}
+    </Card>
+  </div>;
+}
+
+export function Reports({ session }: { session: Session }) {
+  const token = session.accessToken;
+  const [filters, setFilters] = useState<{ from: string; to: string; lineId?: number }>({ from: today(), to: today() });
+  const line = filters.lineId ? `&lineId=${filters.lineId}` : '';
+  const efficiency = useQuery({
+    queryKey: ['efficiency', filters],
+    queryFn: () => api<{ hourly: Metrics[]; daily: Metrics[] }>(
+      `/api/reports/efficiency?from=${filters.from}&to=${filters.to}${line}`, token),
+  });
+  const pareto = useQuery({
+    queryKey: ['pareto', filters], enabled: session.permissions.includes('quality.read'),
+    queryFn: () => api<{ byOperation: DefectMetric[]; byWorker: DefectMetric[] }>(
+      `/api/quality/pareto?fromDate=${filters.from}&toDate=${filters.to}${line}`, token),
+  });
+  const lines = useQuery({ queryKey: ['lines'], queryFn: () => api<Line[]>('/api/production/lines', token) });
+  const excel = useMutation({ mutationFn: () => download(
+    `/api/reports/daily.xlsx?date=${filters.to}${line}`, `san-luong-${filters.to}.xlsx`, token) });
+  return <div className="stack">
+    <div className="section-heading"><div><h1>Báo cáo sản xuất</h1><p>Hiệu suất theo giờ và lỗi theo công đoạn, công nhân.</p></div></div>
+    <Failure error={efficiency.error || pareto.error || lines.error || excel.error} />
+    <Card><Form layout="inline" initialValues={filters} className="period-form" onFinish={setFilters}>
+      <Form.Item label="Từ ngày" name="from" rules={[{ required: true }]}><Input type="date" /></Form.Item>
+      <Form.Item label="Đến ngày" name="to" rules={[{ required: true }]}><Input type="date" /></Form.Item>
+      <Form.Item label="Chuyền" name="lineId"><Select allowClear placeholder="Tất cả"
+        options={lines.data?.map(item => ({ value: item.id, label: item.name }))} /></Form.Item>
+      <Button htmlType="submit" type="primary">Áp dụng</Button>
+      <Button loading={excel.isPending} onClick={() => excel.mutate()}>Xuất Excel ngày {filters.to}</Button>
+    </Form></Card>
+    {([['Hiệu suất theo ngày', efficiency.data?.daily], ['Hiệu suất theo giờ', efficiency.data?.hourly]] as const)
+      .map(([title, rows]) => <Card key={title} title={title}>
+        <Table rowKey={(row) => `${row.lineId}/${row.hour ?? row.date}`} size="small" loading={efficiency.isPending}
+          scroll={{ x: 580 }} dataSource={rows} columns={[
+            { title: 'Thời gian', render: (_, item) => item.hour ?? item.date },
+            { title: 'Chuyền', render: (_, item) => lines.data?.find(line => line.id === item.lineId)?.name ?? item.lineId },
+            { title: 'Số đạt', dataIndex: 'goodQuantity' }, { title: 'Phút chuẩn đạt', dataIndex: 'earnedMinutes' },
+            { title: 'Người', dataIndex: 'headcount' },
+            { title: 'Hiệu suất', render: (_, item) => `${quantity.format(item.efficiency * 100)}%` },
+          ]} />
+      </Card>)}
+    {session.permissions.includes('quality.read') &&
+      ([['Lỗi theo công đoạn', pareto.data?.byOperation], ['Lỗi theo công nhân', pareto.data?.byWorker]] as const)
+        .map(([title, rows]) => <Card key={title} title={title}>
+          <Table rowKey={(row) => `${row.operationId ?? row.workerId}/${row.defectCode}`} size="small"
+            loading={pareto.isPending} dataSource={rows} columns={[
+              { title: 'Nhóm', render: (_, item) => item.operationName ?? item.workerName },
+              { title: 'Mã lỗi', dataIndex: 'defectCode' }, { title: 'Số lỗi', dataIndex: 'quantity' },
+              { title: 'Tích lũy', render: (_, item) => `${quantity.format(item.cumulativePercent)}%` },
+            ]} />
+        </Card>)}
+  </div>;
+}

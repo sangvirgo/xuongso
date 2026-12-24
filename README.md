@@ -1,53 +1,91 @@
 # XưởngSố
 
-MES mini cho xưởng may bằng C# và ASP.NET Core. Dữ liệu demo của dự án hoàn toàn tự tạo.
+MES mini cho xưởng may bằng ASP.NET Core, SQL Server và React. Dữ liệu của dự án hoàn toàn tự tạo.
 
-## Chạy bộ khung
+| Bài toán | Luồng trong ứng dụng |
+| --- | --- |
+| P1 · Theo dõi đơn hàng | Lệnh sản xuất, QR theo bó, tiến độ từng công đoạn, dự báo trễ |
+| P2 · Ghi sản lượng | Ghi theo bó, công nhân và công đoạn, kiểm tra số lượng, RowVersion và SignalR |
+| P3 · Lương khoán | Duyệt theo ngày, khóa kỳ, dòng điều chỉnh, phiếu lương truy ngược từng bó |
+| P4 · Xuất vật tư | Định mức và hao hụt, đề nghị xuất, duyệt vượt định mức, trừ tồn trong transaction |
+| P5 · Theo dõi lỗi | Mã lỗi theo dòng sản lượng và báo cáo Pareto |
+| P6 · Quyền và truy vết | Identity, JWT, permission policy, phạm vi chuyền, audit cũ/mới và xóa mềm |
+| P7 · Excel và PDF | Nhập danh mục theo lô, báo số dòng lỗi, xuất báo cáo và phiếu lương |
+| P8 · Hiệu suất chuyền | SQL view, Dapper, bảng tổng giờ và stored procedure tính lương |
 
-Cần SDK .NET 10. Từ thư mục gốc, chạy:
+## Chạy demo
+
+Cần Docker Compose và SQL Server 2022 container tương thích với máy. Từ thư mục gốc:
+
+```sh
+docker compose up -d --build
+```
+
+- Giao diện tại http://localhost:4173
+- API tại http://localhost:8080, OpenAPI tại http://localhost:8080/openapi/v1.json
+- Compose áp dụng migration và tạo dữ liệu mẫu trên database mới. Cấu hình và mật khẩu mặc định dành cho demo cục bộ.
+
+| Tài khoản | Vai trò |
+| --- | --- |
+| `admin` | Quản trị và nhập Excel |
+| `quandoc` | Duyệt sản lượng, điều chỉnh và duyệt xuất vượt định mức |
+| `totruong1` | Xem và ghi sản lượng chuyền 1 |
+| `thukho` | Lập phiếu xuất và xem tồn |
+| `ketoan` | Quản lý kỳ lương và xuất phiếu lương |
+
+Mật khẩu demo chung là `XuongSo-Demo!2026`. Có thể đặt `XUONGSO_DEMO_PASSWORD`,
+`XUONGSO_SIGNING_KEY` và `XUONGSO_SQL_PASSWORD` trước khi khởi tạo lần đầu.
+
+Có thể dùng mã bó `DEMO-NEW-01` để thử ghi sản lượng trên chuyền 1. Dùng
+[Excel mã hàng mẫu](seed/catalog-valid.xlsx) để nhập sản phẩm mới hoặc
+[Excel lỗi mẫu](seed/catalog-invalid-row7.xlsx) để kiểm tra thông báo dòng 7.
+Có thêm [Excel công nhân](seed/workers-valid.xlsx) và [Excel định mức](seed/bom-valid.xlsx).
+Nhập mã hàng mẫu trước khi nhập định mức mẫu.
+
+## ERD rút gọn
+
+```mermaid
+erDiagram
+    LINE ||--o{ WORKER : "phân công"
+    LINE ||--o{ WORK_ORDER : "sản xuất"
+    LINE ||--o{ HOURLY_OUTPUT : "tổng theo giờ"
+    PRODUCT ||--o{ WORK_ORDER : "mã hàng"
+    PRODUCT ||--o{ OPERATION : "quy trình"
+    PRODUCT ||--o{ BOM_LINE : "định mức"
+    MATERIAL ||--o{ BOM_LINE : "vật tư"
+    MATERIAL ||--o{ STOCK_ISSUE : "xuất kho"
+    WORK_ORDER ||--o{ STOCK_ISSUE : "yêu cầu"
+    WORK_ORDER ||--o{ BUNDLE : "chia bó"
+    BUNDLE ||--o{ OUTPUT_ENTRY : "ghi nhận"
+    WORKER ||--o{ OUTPUT_ENTRY : "thực hiện"
+    OPERATION ||--o{ OUTPUT_ENTRY : "công đoạn"
+    OUTPUT_ENTRY ||--o{ DEFECT_ENTRY : "lỗi"
+    OUTPUT_ENTRY o|--o{ OUTPUT_ENTRY : "dòng điều chỉnh"
+    ROLE ||--o{ ROLE_PERMISSION : "cấp quyền"
+    PERMISSION ||--o{ ROLE_PERMISSION : "quyền"
+```
+
+Kỳ lương gồm các dòng đã duyệt có ngày sản xuất trong khoảng ngày của kỳ.
+Audit log lưu loại bản ghi, khóa và JSON trước/sau mỗi thay đổi nghiệp vụ.
+
+## Nghiệm thu
+
+Cần .NET 10 SDK, Node 22, Docker, `jq` và `curl`:
 
 ```sh
 dotnet build -warnaserror
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/XuongSo.Api -- --urls http://localhost:5080
+dotnet test tests/XuongSo.UnitTests
+dotnet test tests/XuongSo.IntegrationTests
+docker compose up -d --build
+./scripts/smoke.sh
+cd web
+npm ci
+npm run build
+npx playwright install chromium
+npx playwright test
 ```
 
-- `GET /health/live` kiểm tra tiến trình API.
-- `GET /openapi/v1.json` trả về OpenAPI trong môi trường Development.
-
-Xem [đặc tả và tiêu chí nghiệm thu](docs/plan.md).
-
-## API sản xuất
-
-Cấu hình SQL Server bằng `ConnectionStrings__Production`. Dùng EF CLI 10 để áp dụng migration:
-
-```sh
-dotnet ef database update --project src/XuongSo.Infrastructure --startup-project src/XuongSo.Api
-```
-
-Các endpoint sản xuất dùng JWT từ issuer cấu hình qua `Authentication__Authority` và
-`Authentication__Audience`. Token cần `sub`, permission `production.read` hoặc
-`production.write` và phạm vi `line_id` hoặc `production_scope=all`.
-
-| Phương thức | Đường dẫn |
-| --- | --- |
-| GET | `/api/production/bundles/by-qr/{qrCode}` |
-| GET | `/api/production/orders/{id}/progress` |
-| GET | `/api/production/output/{entryId}` |
-| POST | `/api/production/output` |
-| PUT | `/api/production/output/{entryId}` |
-| SignalR | `/hubs/production` |
-
-Khi sửa sản lượng, gửi `output` và `rowVersion` (Base64) từ lần ghi trước. Dashboard gọi
-`SubscribeToLine(lineId)` và nghe sự kiện `OutputChanged` để tải lại tiến độ.
-
-Identity, dữ liệu demo, test tích hợp và các phần P3–P8 đang chờ triển khai.
-
-## API lương khoán
-
-| Phương thức | Đường dẫn | Quyền |
-| --- | --- | --- |
-| POST | `/api/payroll/periods` | `payroll.manage-periods` |
-| PUT | `/api/payroll/periods/{id}/lock` | `payroll.manage-periods` |
-| POST | `/api/payroll/approvals` | `payroll.approve-output` |
-| POST | `/api/payroll/output/{id}/adjustments` | `payroll.adjust-output` |
-| GET | `/api/payroll/periods/{periodId}/workers/{workerId}/payslip` | `payroll.read` |
+Chạy Playwright trên dữ liệu demo mới vì các kịch bản thêm bản ghi và khóa kỳ lương.
+Playwright ghi [ảnh từng bước](docs/screenshots/) sau khi thực thi.
+GitHub Actions có workflow **Acceptance checks** để chạy cùng bộ kiểm tra theo yêu cầu.
+Xem [đặc tả](docs/plan.md) và [quyết định kỹ thuật](docs/decisions.md).

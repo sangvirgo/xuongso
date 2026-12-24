@@ -1,0 +1,48 @@
+name: xuongso
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${XUONGSO_SQL_PASSWORD:-XuongSo-Sql!2026}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -C -Q "SELECT 1" -b
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 15s
+    volumes:
+      - sql-data:/var/opt/mssql
+
+  api:
+    build:
+      context: .
+      dockerfile: src/XuongSo.Api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Production: Server=db;Database=XuongSo;User Id=sa;Password=${XUONGSO_SQL_PASSWORD:-XuongSo-Sql!2026};TrustServerCertificate=True
+      Authentication__SigningKey: ${XUONGSO_SIGNING_KEY:-xuongso-local-demo-signing-key-2026-change-me}
+      Database__Migrate: "true"
+      Demo__Enabled: "true"
+      Demo__Password: ${XUONGSO_DEMO_PASSWORD:-XuongSo-Demo!2026}
+      Production__TimeZone: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${XUONGSO_API_PORT:-8080}:8080"
+
+  web:
+    build:
+      context: web
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${XUONGSO_WEB_PORT:-4173}:80"
+
+volumes:
+  sql-data:
