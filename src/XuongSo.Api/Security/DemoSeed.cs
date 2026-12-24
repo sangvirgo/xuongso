@@ -73,6 +73,12 @@ internal static partial class DemoSeed
         {
             role = new IdentityRole(roleName);
             EnsureSuccess(await roles.CreateAsync(role));
+            db.RolePermissions.AddRange(permissions.Select(code => new RolePermission
+            {
+                RoleId = role.Id,
+                PermissionCode = code
+            }));
+            await db.SaveChangesAsync();
         }
 
         var user = await users.FindByNameAsync(username);
@@ -82,12 +88,6 @@ internal static partial class DemoSeed
             EnsureSuccess(await users.CreateAsync(user, password));
             EnsureSuccess(await users.AddToRoleAsync(user, roleName));
         }
-
-        var existing = await db.RolePermissions.Where(grant => grant.RoleId == role.Id)
-            .Select(grant => grant.PermissionCode).ToListAsync();
-        db.RolePermissions.AddRange(permissions.Except(existing)
-            .Select(code => new RolePermission { RoleId = role.Id, PermissionCode = code }));
-        await db.SaveChangesAsync();
     }
 
     private static void EnsureSuccess(IdentityResult result)
