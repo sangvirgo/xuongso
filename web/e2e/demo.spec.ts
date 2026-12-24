@@ -15,16 +15,18 @@ async function login(page: Page, username: string) {
 }
 
 async function openPage(page: Page, name: string) {
-  await page.getByRole('menuitem', { name, exact: true }).click();
+  await page.getByRole('menuitem', { name: new RegExp(`${name}$`) }).click();
 }
 
 async function choose(page: Page, label: string, option: string | RegExp) {
-  await page.getByLabel(label, { exact: true }).click();
+  await page.getByLabel(label, { exact: true }).click({ force: true });
   await page.getByRole('option', { name: option }).click();
 }
 
 async function capture(page: Page, filename: string) {
   await mkdir(screenshots, { recursive: true });
+  // Sticky navigation is drawn mid-page in full-page captures unless the page starts at the top.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: `${screenshots}/${filename}.png`, fullPage: true });
 }
 

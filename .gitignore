@@ -9,4 +9,4 @@ web/dist/
 playwright-report/
 test-results/
 *.user
-docs/screenshots/*.png
+*.tsbuildinfo

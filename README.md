@@ -13,6 +13,16 @@ MES mini cho xưởng may bằng ASP.NET Core, SQL Server và React. Dữ liệu
 | P7 · Excel và PDF | Nhập danh mục theo lô, báo số dòng lỗi, xuất báo cáo và phiếu lương |
 | P8 · Hiệu suất chuyền | SQL view, Dapper, bảng tổng giờ và stored procedure tính lương |
 
+## Ảnh màn hình
+
+Ảnh do Playwright chụp khi chạy kịch bản demo.
+
+| Tiến độ cập nhật trực tiếp | Phiếu xuất vượt định mức chờ duyệt |
+| --- | --- |
+| ![Tiến độ sản xuất](docs/screenshots/02-live-production.png) | ![Phiếu chờ duyệt](docs/screenshots/03-issue-pending.png) |
+| **Kỳ lương đã khóa** | **Từ chối sửa sản lượng trong kỳ khóa** |
+| ![Kỳ lương đã khóa](docs/screenshots/04-pay-period-locked.png) | ![Từ chối sửa](docs/screenshots/05-edit-rejected.png) |
+
 ## Chạy demo
 
 Cần Docker Compose và SQL Server 2022 container tương thích với máy. Từ thư mục gốc:
@@ -87,5 +97,5 @@ npx playwright test
 
 Chạy Playwright trên dữ liệu demo mới vì các kịch bản thêm bản ghi và khóa kỳ lương.
 Playwright ghi [ảnh từng bước](docs/screenshots/) sau khi thực thi.
-GitHub Actions có workflow **Acceptance checks** để chạy cùng bộ kiểm tra theo yêu cầu.
+GitHub Actions có workflow **Acceptance checks** chạy cùng bộ kiểm tra khi push lên `main`, khi mở pull request hoặc theo yêu cầu.
 Xem [đặc tả](docs/plan.md) và [quyết định kỹ thuật](docs/decisions.md).
