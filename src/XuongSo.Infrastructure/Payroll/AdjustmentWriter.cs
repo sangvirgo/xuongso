@@ -22,8 +22,8 @@ public sealed class AdjustmentWriter(ProductionDbContext db, TimeProvider clock)
 
         var source = await (
             from entry in db.OutputEntries.AsNoTracking()
-            join bundle in db.Bundles.AsNoTracking() on entry.BundleId equals bundle.Id
-            join order in db.WorkOrders.AsNoTracking() on bundle.WorkOrderId equals order.Id
+            join sourceBundle in db.Bundles.AsNoTracking() on entry.BundleId equals sourceBundle.Id
+            join order in db.WorkOrders.AsNoTracking() on sourceBundle.WorkOrderId equals order.Id
             join operation in db.Operations.AsNoTracking() on entry.OperationId equals operation.Id
             where entry.Id == originalId && (allowedLine == null || order.LineId == allowedLine)
             select new { Entry = entry, Order = order, Operation = operation }).SingleOrDefaultAsync(cancellationToken);

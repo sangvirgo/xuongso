@@ -7,7 +7,8 @@ namespace XuongSo.Infrastructure.Production.Migrations;
 [Migration("20261224101500_PayrollPeriods")]
 public sealed class PayrollPeriods : Migration
 {
-    protected override void Up(MigrationBuilder migrationBuilder) =>
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
         migrationBuilder.Sql("""
             CREATE TABLE dbo.PayPeriods (
                 Id int IDENTITY PRIMARY KEY,
@@ -23,6 +24,8 @@ public sealed class PayrollPeriods : Migration
                 AdjustsEntryId int NULL CONSTRAINT FK_OutputEntries_OutputEntries_AdjustsEntryId REFERENCES dbo.OutputEntries(Id),
                 Reason nvarchar(500) NULL,
                 ApprovedPieceRate decimal(18,4) NULL;
+            """);
+        migrationBuilder.Sql("""
             CREATE INDEX IX_OutputEntries_AdjustsEntryId ON dbo.OutputEntries(AdjustsEntryId);
 
             DECLARE @priorConstraint sysname = (
@@ -41,6 +44,7 @@ public sealed class PayrollPeriods : Migration
                 OR (AdjustsEntryId IS NOT NULL AND GoodQuantity <> 0 AND DefectQuantity = 0 AND Reason IS NOT NULL)
             );
             """);
+    }
 
     protected override void Down(MigrationBuilder migrationBuilder) =>
         migrationBuilder.Sql("""

@@ -24,14 +24,14 @@ public sealed class ProductionController(
     public async Task<ActionResult<BundleDetails>> FindBundle(string qrCode, CancellationToken cancellationToken)
     {
         var line = ProductionAccess.AllowedLine(User);
-        var bundle = await (
+        var result = await (
             from bundle in db.Bundles.AsNoTracking()
             join order in db.WorkOrders.AsNoTracking() on bundle.WorkOrderId equals order.Id
             where bundle.QrCode == qrCode && (line == null || order.LineId == line)
             select new BundleDetails(bundle.Id, order.Id, order.LineId, bundle.Number, bundle.Quantity))
             .SingleOrDefaultAsync(cancellationToken);
 
-        return bundle is null ? NotFound() : Ok(bundle);
+        return result is null ? NotFound() : Ok(result);
     }
 
     [HttpGet("orders/{id:int}/progress")]
@@ -73,7 +73,7 @@ public sealed class ProductionController(
     public async Task<ActionResult<RecordedOutput>> GetOutput(int entryId, CancellationToken cancellationToken)
     {
         var line = ProductionAccess.AllowedLine(User);
-        var entry = await (
+        var result = await (
             from entry in db.OutputEntries.AsNoTracking()
             join bundle in db.Bundles.AsNoTracking() on entry.BundleId equals bundle.Id
             join order in db.WorkOrders.AsNoTracking() on bundle.WorkOrderId equals order.Id
@@ -85,7 +85,7 @@ public sealed class ProductionController(
                     .OrderBy(x => x.DefectCode).Select(x => new DefectQuantity(x.DefectCode, x.Quantity)).ToList()
             }).SingleOrDefaultAsync(cancellationToken);
 
-        return entry is null ? NotFound() : Ok(ToResponse(entry.Entry, entry.Defects));
+        return result is null ? NotFound() : Ok(ToResponse(result.Entry, result.Defects));
     }
 
     [HttpPost("output")]
